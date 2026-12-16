@@ -1107,7 +1107,7 @@ paths:
             enum: [EN_REPARTO, ENTREGADO]
       responses:
         "200":
-          description: Repartos, del más reciente al más antiguo
+          description: Repartos por orden de llegada del pedido, del más antiguo al más reciente
           content:
             application/json:
               schema:

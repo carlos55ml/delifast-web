@@ -1,10 +1,12 @@
 import { Boton } from "@/components/ui/Boton";
 import { EtiquetaOrigen } from "@/components/ui/EtiquetaOrigen";
+import { Icono } from "@/components/ui/Icono";
 import type { PedidoNegocio } from "@/lib/api/tipos";
 import { TEXTO_METODO_PAGO, codigoCorto, euros, hora, resumenLineas } from "@/lib/formato";
 
 /**
  * "Tarjeta pedido" de Figma. Los pedidos creados por el negocio llevan la etiqueta "Teléfono" (RF-32). `nuevo` resalta un pedido recién llegado (borde rojo e insignia).
+ * Si ya tiene reparto, muestra el repartidor asignado y la hora de salida dentro de la propia tarjeta.
  * Toda la tarjeta abre el detalle; el botón hace la acción del estado.
  */
 export function TarjetaPedido({ pedido, nuevo, accion, ocupado, onAbrir }: {
@@ -37,6 +39,16 @@ export function TarjetaPedido({ pedido, nuevo, accion, ocupado, onAbrir }: {
         {pedido.origen === "NEGOCIO" && <EtiquetaOrigen />}
       </div>
       <p className="texto-pequeno text-neutro-texto-secundario">{resumenLineas(pedido.lineas)}</p>
+      {pedido.reparto && (
+        <p className="flex items-start gap-2 rounded-[10px] bg-neutro-fondo px-2.5 py-1.5 texto-pequeno">
+          <Icono nombre="moto" className="size-5!" />
+          <span className="min-w-0">
+            <span className="sr-only">Repartidor: </span>
+            {pedido.reparto.repartidor.nombre}
+            <span className="text-neutro-texto-secundario"> · salió a las {hora(pedido.reparto.fechaAsignacion)}</span>
+          </span>
+        </p>
+      )}
       <div className="h-px w-full bg-neutro-borde" />
       <div className="flex items-center justify-between">
         <p className="texto-destacado">{euros(pedido.total)}</p>

@@ -7,7 +7,7 @@ import { EstadoTabla } from "@/components/ui/Tarjeta";
 import { ErrorApi, api, datos } from "@/lib/api/client";
 import type { EstadoPedido, PedidoNegocio } from "@/lib/api/tipos";
 import { sonarAvisoPedido } from "@/lib/avisoSonoro";
-import { codigoCorto, fechaLarga, hora, plural } from "@/lib/formato";
+import { TEXTO_ESTADO_PEDIDO, codigoCorto, fechaLarga, plural } from "@/lib/formato";
 import { escucharPedidosNegocio } from "@/lib/tiempoReal";
 import { useConsulta } from "@/lib/useConsulta";
 import { CabeceraNegocio } from "../CabeceraNegocio";
@@ -105,37 +105,42 @@ export function VistaPedidos() {
         {error && !pedidos ? (
           <EstadoTabla error onReintentar={recargar}>No se han podido cargar los pedidos. {error.message}</EstadoTabla>
         ) : (
-          <div className="grid min-h-[480px] flex-1 auto-cols-[minmax(240px,1fr)] grid-flow-col gap-4 overflow-x-auto pb-2" aria-busy={cargando && !pedidos}>
+          <div className="grid min-h-[480px] flex-1 auto-cols-[minmax(240px,1fr)] grid-flow-col gap-4 overflow-x-auto pb-2 [grid-template-rows:minmax(0,1fr)]" aria-busy={cargando && !pedidos}>
             {COLUMNAS.map(({ estado, vacia }) => {
-              // Como en el prototipo, lo más reciente arriba.
-              const columna = (pedidos ?? []).filter((p) => p.estado === estado).sort((a, b) => b.fechaCreacion.localeCompare(a.fechaCreacion));
+              // Por orden de llegada: el más antiguo arriba (el primero que llega, el primero que se atiende).
+              const columna = (pedidos ?? []).filter((p) => p.estado === estado).sort(porLlegada);
               return (
-                <section key={estado} aria-label={`Columna ${estado.toLowerCase().replace("_", " ")}`} className="flex flex-col gap-3 rounded-2xl bg-neutro-columna p-3">
-                  <div className="flex items-center justify-between">
+                <section key={estado} aria-label={`Columna ${estado.toLowerCase().replace("_", " ")}`} className="flex min-h-0 flex-col gap-3 rounded-2xl bg-neutro-columna p-3">
+                  <div className="flex shrink-0 items-center justify-between">
                     <EtiquetaEstado estado={estado} />
                     <span className="texto-destacado text-neutro-texto-secundario">{pedidos ? columna.length : ""}</span>
                   </div>
-                  {!pedidos && <p className="texto-pequeno text-neutro-texto-secundario">Cargando…</p>}
-                  {pedidos && columna.length === 0 && <p className="texto-pequeno text-neutro-texto-secundario">{vacia}</p>}
-                  {columna.map((pedido) => (
-                    <TarjetaPedido
-                      key={pedido.id}
-                      pedido={pedido}
-                      nuevo={nuevos.has(pedido.id)}
-                      ocupado={ocupado === pedido.id}
-                      onAbrir={() => abrir(pedido.id)}
-                      accion={
-                        estado === "RECIBIDO"
-                          ? { texto: "Ver pedido", ejecutar: () => abrir(pedido.id) }
-                          : estado === "EN_PREPARACION"
-                            ? { texto: "Marcar como listo", ejecutar: () => ejecutar(pedido.id, () => datos(api.POST("/pedidos/{id}/listo", { params: { path: { id: pedido.id } } }))) }
-                            : estado === "LISTO"
-                              ? { texto: "Asignar repartidor", ejecutar: () => setAsignando(pedido.id) }
-                              : undefined
-                      }
-                    />
-                  ))}
-                  {pedidos && <PieColumna estado={estado} pedidos={columna} />}
+                  {/* Cada columna se desplaza por separado; la cabecera con el estado y el número queda fija. */}
+                  <div tabIndex={0} aria-label={`Pedidos ${TEXTO_ESTADO_PEDIDO[estado].toLowerCase()}`} className="-mx-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1 pb-1 focus-visible:outline-2 focus-visible:outline-marca-rojo">
+                    {!pedidos && <p className="texto-pequeno text-neutro-texto-secundario">Cargando…</p>}
+                    {pedidos && columna.length === 0 && <p className="texto-pequeno text-neutro-texto-secundario">{vacia}</p>}
+                    {columna.map((pedido) => (
+                      <TarjetaPedido
+                        key={pedido.id}
+                        pedido={pedido}
+                        nuevo={nuevos.has(pedido.id)}
+                        ocupado={ocupado === pedido.id}
+                        onAbrir={() => abrir(pedido.id)}
+                        accion={
+                          estado === "RECIBIDO"
+                            ? { texto: "Ver pedido", ejecutar: () => abrir(pedido.id) }
+                            : estado === "EN_PREPARACION"
+                              ? { texto: "Marcar como listo", ejecutar: () => ejecutar(pedido.id, () => datos(api.POST("/pedidos/{id}/listo", { params: { path: { id: pedido.id } } }))) }
+                              : estado === "LISTO"
+                                ? { texto: "Asignar repartidor", ejecutar: () => setAsignando(pedido.id) }
+                                : undefined
+                        }
+                      />
+                    ))}
+                    {pedidos && estado === "LISTO" && columna.length > 0 && (
+                      <p className="texto-pequeno text-neutro-texto-secundario">Asigna un repartidor para enviarlo</p>
+                    )}
+                  </div>
                 </section>
               );
             })}
@@ -176,19 +181,9 @@ export function VistaPedidos() {
   );
 }
 
-/** Texto bajo las columnas de Listo y En reparto, como en N01 y N01b. */
-function PieColumna({ estado, pedidos }: { estado: EstadoPedido; pedidos: PedidoNegocio[] }) {
-  if (pedidos.length === 0) return null;
-  let texto: string | undefined;
-  if (estado === "LISTO") texto = "Asigna un repartidor para enviarlo";
-  if (estado === "EN_REPARTO") {
-    const [unico] = pedidos;
-    texto =
-      pedidos.length === 1 && unico?.reparto
-        ? `${unico.reparto.repartidor.nombre} · salió a las ${hora(unico.reparto.fechaAsignacion)}`
-        : pedidos.map((p) => `${codigoCorto(p.codigo)} ${p.reparto?.repartidor.nombre ?? ""}`.trim()).join(" · ");
-  }
-  return texto ? <p className="texto-pequeno text-neutro-texto-secundario">{texto}</p> : null;
+/** Orden de llegada (FIFO): primero el pedido creado antes. */
+function porLlegada(a: PedidoNegocio, b: PedidoNegocio) {
+  return a.fechaCreacion.localeCompare(b.fechaCreacion) || a.id - b.id;
 }
 
 /**

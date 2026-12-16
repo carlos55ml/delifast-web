@@ -394,7 +394,7 @@ export async function responderSimulado(request: Request, schemaPath: string): P
       return json(
         misPedidos()
           .filter((p) => (estado ? p.estado === estado : true) && (p.estado !== "ENTREGADO" || esHoy(p.reparto!.fechaEntrega ?? "")))
-          .sort((a, b) => b.reparto!.fechaAsignacion.localeCompare(a.reparto!.fechaAsignacion))
+          .sort((a, b) => a.fechaCreacion.localeCompare(b.fechaCreacion)) // orden de llegada, como el backend
           .map(comoReparto),
       );
     }

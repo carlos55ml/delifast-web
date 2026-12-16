@@ -80,6 +80,15 @@ function Contenido({ pedido, ocupado, onCerrar, onAccion, onAsignar }: Parameter
           <Icono nombre="ubicacion" />
           {pedido.direccionEntrega}
         </p>
+        {pedido.reparto && (
+          <p className="flex items-center gap-2.5 texto-normal">
+            <Icono nombre="moto" />
+            <span>
+              Repartidor: <span className="font-semibold">{pedido.reparto.repartidor.nombre}</span>
+              <span className="texto-pequeno text-neutro-texto-secundario"> · salió a las {hora(pedido.reparto.fechaAsignacion)}</span>
+            </span>
+          </p>
+        )}
       </div>
 
       <h3 className="texto-subtitulo">Productos</h3>
@@ -173,7 +182,7 @@ function Fila({ izquierda, derecha, destacada, pequena }: { izquierda: ReactNode
   );
 }
 
-/** Historial de estados con hora y autor (RF-16), más el tiempo estimado y el repartidor. */
+/** Historial de estados con hora y autor (RF-16), más el tiempo estimado. El repartidor va junto a la dirección de entrega. */
 function Historial({ pedido }: { pedido: PedidoNegocio }) {
   return (
     <section aria-labelledby="historial-titulo" className="flex flex-col gap-2.5">
@@ -191,7 +200,6 @@ function Historial({ pedido }: { pedido: PedidoNegocio }) {
         ))}
       </ol>
       {pedido.tiempoEstimadoMin && <p className="texto-pequeno text-neutro-texto-secundario">Tiempo estimado: {pedido.tiempoEstimadoMin} min</p>}
-      {pedido.reparto && <p className="texto-pequeno text-neutro-texto-secundario">Repartidor: {pedido.reparto.repartidor.nombre}</p>}
     </section>
   );
 }
