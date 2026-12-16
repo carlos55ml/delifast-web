@@ -53,7 +53,14 @@ export function VistaEstadisticas() {
         ) : (
           <div className={`flex flex-1 flex-col gap-6 transition-opacity ${cargando ? "opacity-60" : ""}`} aria-busy={cargando}>
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
-              <TarjetaKpi etiqueta="Pedidos" valor={e.pedidos.toLocaleString("es-ES")} {...variacion(e.pedidos, e.pedidosAnterior, config.anterior)} />
+              <TarjetaKpi
+                etiqueta="Pedidos"
+                valor={e.pedidos.toLocaleString("es-ES")}
+                {...(e.pedidosDelNegocio > 0
+                  ? // Como en N06: cuántos llegan por la app y cuántos crea el negocio por teléfono (RF-32).
+                    { detalle: `${(e.pedidos - e.pedidosDelNegocio).toLocaleString("es-ES")} desde la app · ${e.pedidosDelNegocio.toLocaleString("es-ES")} por teléfono`, tono: "neutro" as const }
+                  : variacion(e.pedidos, e.pedidosAnterior, config.anterior))}
+              />
               <TarjetaKpi
                 etiqueta="Facturación"
                 valor={euros(e.facturacion).replace(/,00\s€$/, " €")}

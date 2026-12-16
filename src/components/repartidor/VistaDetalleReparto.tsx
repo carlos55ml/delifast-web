@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { Boton } from "@/components/ui/Boton";
 import { EtiquetaEstado } from "@/components/ui/EtiquetaEstado";
+import { EtiquetaOrigen } from "@/components/ui/EtiquetaOrigen";
 import { Icono } from "@/components/ui/Icono";
 import { EstadoTabla } from "@/components/ui/Tarjeta";
 import { api, datos } from "@/lib/api/client";
@@ -26,7 +27,7 @@ function enlaceRuta(r: RepartoRepartidor): string {
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destino)}&travelmode=driving`;
 }
 
-/** R02 Detalle del pedido: mapa, cliente, productos, cobro y acciones (RF-24, RF-25, RF-26). */
+/** R02 Detalle del pedido: mapa, cliente, productos, cobro y acciones (RF-24, RF-25, RF-26). R07 si lo creó el negocio (etiqueta "Teléfono"). */
 export function VistaDetalleReparto() {
   const { id } = useParams<{ id: string }>();
   const idReparto = Number(id);
@@ -65,8 +66,11 @@ export function VistaDetalleReparto() {
       <CabeceraMovil titulo={`Pedido ${codigoCorto(p.codigo)}`} subtitulo={`Asignado a las ${hora(r.fechaAsignacion)} · ${p.cliente.nombre}`} izquierda={atras} />
       <main className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex items-center justify-between gap-2">
-          <EtiquetaEstado estado={r.estado} />
-          <p className="texto-destacado">Pago {pago} · {euros(p.total)}</p>
+          <span className="flex items-center gap-2">
+            <EtiquetaEstado estado={r.estado} />
+            {p.origen === "NEGOCIO" && <EtiquetaOrigen />}
+          </span>
+          <p className="texto-destacado">{p.origen === "NEGOCIO" ? (p.metodoPago === "EFECTIVO" ? "Efectivo" : "Tarjeta") : `Pago ${pago}`} · {euros(p.total)}</p>
         </div>
         {aviso && <p role="status" className="rounded-xl bg-estado-exito-fondo px-4 py-2.5 texto-pequeno text-estado-exito-texto">{aviso}</p>}
 

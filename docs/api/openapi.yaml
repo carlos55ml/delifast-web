@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: DeliFast API
-  version: 0.8.0
+  version: 0.9.0
   description: |
     Contrato REST de la API de DeliFast (Spring Boot). Es la fuente de verdad compartida
     entre `DeliFast_Web` (que genera sus tipos con `npm run api:types`) y `DeliFast_Backend`
@@ -9,7 +9,7 @@ info:
 
     Cubre la zona de **administración** (RF-28..RF-31), la **vista del repartidor**
     (RF-23..RF-26), el **panel del negocio** (pedidos
-    RF-14..RF-16 y RF-20, carta RF-17, configuración RF-18, equipo RF-19, incidencias RF-21, estadísticas RF-22) y lo mínimo común (`/me`,
+    RF-14..RF-16, RF-20 y pedidos por teléfono RF-32, carta RF-17, configuración RF-18, equipo RF-19, incidencias RF-21, estadísticas RF-22) y lo mínimo común (`/me`,
     `/localidades`) y la **app del cliente** (negocios y carta RF-05/RF-06, direcciones RF-04,
     pedidos RF-08..RF-10).
 
@@ -69,9 +69,10 @@ tags:
       `repartidor_id=eq.<su id>` para ver al momento lo que le asigna el negocio (RF-20).
   - name: Negocio · Pedidos
     description: |
-      Panel de pedidos del negocio (N01, N02, N08). Estados: RECIBIDO → EN_PREPARACION (aceptar)
+      Panel de pedidos del negocio (N01, N02, N08, N09, N10). Estados: RECIBIDO → EN_PREPARACION (aceptar)
       → LISTO → EN_REPARTO (asignar repartidor) → ENTREGADO (lo confirma el repartidor).
-      RECIBIDO → RECHAZADO (rechazar). Cada cambio guarda una fila en `cambios_estado`.
+      RECIBIDO → RECHAZADO (rechazar). Los pedidos que crea el propio negocio (`origen: NEGOCIO`,
+      RF-32) empiezan ya en EN_PREPARACION. Cada cambio guarda una fila en `cambios_estado`.
 
       Tiempo real: la web no recibe los pedidos por la API sino por Supabase Realtime
       (`postgres_changes` sobre `public.pedidos` con `negocio_id=eq.<id>`, filtrado además por RLS).
@@ -560,6 +561,41 @@ paths:
                 items: { $ref: "#/components/schemas/PedidoNegocio" }
         "401": { $ref: "#/components/responses/NoAutenticado" }
         "403": { $ref: "#/components/responses/Prohibido" }
+    post:
+      tags: [Negocio · Pedidos]
+      operationId: crearPedidoNegocio
+      summary: Crear un pedido por teléfono o en mostrador, sin cuenta de cliente (N09, RF-32)
+      description: |
+        Cualquier persona del negocio (dueño o empleado) crea el pedido con el nombre, teléfono y
+        dirección que le da el cliente. La localidad es siempre la del negocio. Mismas reglas que
+        `POST /pedidos`: precios y gastos de envío de la base de datos, líneas repetidas sumadas
+        (máx. 50 unidades por producto) y errores 422 si el negocio está cerrado, el pedido no llega
+        al mínimo o un producto está agotado o no es de la carta. Lo ha validado un empleado, así
+        que empieza en EN_PREPARACION (`origen: NEGOCIO`) y no se puede rechazar ni cancelar;
+        después sigue el flujo normal (listo, asignar repartidor, entregar).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NuevoPedidoNegocio" }
+      responses:
+        "201":
+          description: Pedido creado (EN_PREPARACION)
+          headers:
+            Location:
+              description: URL del pedido creado
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PedidoNegocio" }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "422":
+          description: El pedido incumple una regla de negocio
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problema" }
 
   /negocio/pedidos/{id}:
     parameters:
@@ -1447,6 +1483,39 @@ components:
       type: string
       enum: [RECIBIDO, EN_PREPARACION, LISTO, EN_REPARTO, ENTREGADO, RECHAZADO, CANCELADO]
 
+    OrigenPedido:
+      type: string
+      description: |
+        Quién creó el pedido: APP (el cliente desde la app) o NEGOCIO (el negocio, por teléfono o
+        en mostrador, RF-32). Las pantallas muestran la etiqueta "Teléfono" en los de NEGOCIO.
+      enum: [APP, NEGOCIO]
+
+    NuevoPedidoNegocio:
+      type: object
+      required: [nombreCliente, telefono, calle, codigoPostal, metodoPago, lineas]
+      properties:
+        nombreCliente: { type: string, minLength: 1, maxLength: 100, examples: [Laura Gómez] }
+        telefono:
+          type: string
+          maxLength: 20
+          pattern: "^[0-9+ ]{9,20}$"
+          examples: [611 222 333]
+        calle: { type: string, minLength: 1, maxLength: 200, examples: [C/ Sevilla 14, 1º B] }
+        codigoPostal: { type: string, pattern: "^\\d{5}$", examples: ["41640"] }
+        indicaciones: { type: [string, "null"], maxLength: 200 }
+        metodoPago: { $ref: "#/components/schemas/MetodoPago" }
+        nota: { type: [string, "null"], maxLength: 500 }
+        lineas:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            required: [productoId, cantidad]
+            properties:
+              productoId: { type: integer, format: int64 }
+              cantidad: { type: integer, minimum: 1, maximum: 50 }
+
     MetodoPago:
       type: string
       description: Siempre se paga al repartidor en la entrega, en efectivo o con tarjeta (datáfono).
@@ -1767,6 +1836,7 @@ components:
         - id
         - codigo
         - estado
+        - origen
         - fechaCreacion
         - cliente
         - direccionEntrega
@@ -1781,12 +1851,18 @@ components:
         id: { type: integer, format: int64 }
         codigo: { type: string, examples: [DF-001043] }
         estado: { $ref: "#/components/schemas/EstadoPedido" }
+        origen: { $ref: "#/components/schemas/OrigenPedido" }
         fechaCreacion: { type: string, format: date-time }
         cliente:
           type: object
           required: [nombre]
+          description: En los pedidos de origen NEGOCIO, el nombre que dio el cliente por teléfono.
           properties:
             nombre: { type: string, examples: [Antonio Pérez] }
+        creadoPor:
+          type: [string, "null"]
+          description: Nombre de la persona del negocio que lo creó (solo origen NEGOCIO, N10).
+          examples: [Pepe García]
         direccionEntrega:
           type: string
           description: Copia de la dirección al hacer el pedido, con la localidad.
@@ -1904,12 +1980,16 @@ components:
 
     EstadisticasNegocio:
       type: object
-      required: [periodo, desde, hasta, pedidos, pedidosAnterior, facturacion, facturacionAnterior, incidencias, serie, masVendidos]
+      required: [periodo, desde, hasta, pedidos, pedidosDelNegocio, pedidosAnterior, facturacion, facturacionAnterior, incidencias, serie, masVendidos]
       properties:
         periodo: { $ref: "#/components/schemas/Periodo" }
         desde: { type: string, format: date, examples: ["2026-11-03"] }
         hasta: { type: string, format: date, examples: ["2026-11-09"] }
         pedidos: { type: integer, minimum: 0 }
+        pedidosDelNegocio:
+          type: integer
+          minimum: 0
+          description: De `pedidos`, los creados por el propio negocio (por teléfono o en mostrador, RF-32).
         pedidosAnterior: { type: integer, minimum: 0, description: Los del periodo anterior equivalente. }
         facturacion: { type: number, minimum: 0 }
         facturacionAnterior: { type: number, minimum: 0 }
@@ -1983,10 +2063,13 @@ components:
             - type: "null"
         pedido:
           type: object
-          required: [id, codigo, cliente, direccionEntrega, telefonoContacto, metodoPago, lineas, subtotal, gastosEnvio, total]
+          required: [id, codigo, origen, cliente, direccionEntrega, telefonoContacto, metodoPago, lineas, subtotal, gastosEnvio, total]
           properties:
             id: { type: integer, format: int64 }
             codigo: { type: string }
+            origen:
+              $ref: "#/components/schemas/OrigenPedido"
+              description: NEGOCIO = pedido por teléfono (etiqueta "Teléfono" en R01 y R07).
             cliente:
               type: object
               required: [nombre]

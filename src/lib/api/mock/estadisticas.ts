@@ -42,6 +42,7 @@ export function estadisticasSimuladas(periodo: Periodo, fechaTexto?: string | nu
     desde: iso(desde),
     hasta: iso(hasta),
     pedidos,
+    pedidosDelNegocio: r(26),
     pedidosAnterior: Math.round(pedidos / 1.08),
     facturacion: Math.round(2940 * factor * 100) / 100,
     facturacionAnterior: Math.round((2940 * factor * 100) / 1.05) / 100,

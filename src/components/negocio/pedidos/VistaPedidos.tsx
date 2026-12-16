@@ -13,6 +13,7 @@ import { useConsulta } from "@/lib/useConsulta";
 import { CabeceraNegocio } from "../CabeceraNegocio";
 import { useNegocio } from "../NegocioContexto";
 import { ModalAsignarRepartidor } from "./ModalAsignarRepartidor";
+import { ModalNuevoPedido } from "./ModalNuevoPedido";
 import { PanelDetallePedido } from "./PanelDetallePedido";
 import { TarjetaPedido } from "./TarjetaPedido";
 
@@ -28,7 +29,7 @@ const NUEVO_MS = 5 * 60_000;
 /** Red de seguridad por si se corta el WebSocket de Realtime. */
 const RECARGA_MS = 60_000;
 
-/** N01 / N01b: tablero de pedidos en tiempo real (RF-14, RF-15, RF-16, RF-20). */
+/** N01 / N01b / N01c: tablero de pedidos en tiempo real (RF-14, RF-15, RF-16, RF-20) y "+ Nuevo pedido" (N09, RF-32). */
 export function VistaPedidos() {
   const hoy = useFechaDeHoy();
   const { negocio, recargar: recargarNegocio } = useNegocio();
@@ -36,6 +37,7 @@ export function VistaPedidos() {
 
   const [abierto, setAbierto] = useState<number>();
   const [asignando, setAsignando] = useState<number>();
+  const [creando, setCreando] = useState(false);
   const [ocupado, setOcupado] = useState<number>();
   const [errorAccion, setErrorAccion] = useState<string>();
   const [anuncio, setAnuncio] = useState("");
@@ -92,7 +94,7 @@ export function VistaPedidos() {
 
   return (
     <>
-      <CabeceraNegocio titulo="Pedidos" subtitulo={subtitulo} />
+      <CabeceraNegocio titulo="Pedidos" subtitulo={subtitulo} onNuevoPedido={() => setCreando(true)} />
       <main className="flex min-h-0 flex-1 flex-col gap-3 px-8 py-7">
         <p aria-live="assertive" className="sr-only">{anuncio}</p>
         {errorAccion && (
@@ -149,6 +151,17 @@ export function VistaPedidos() {
         onAsignar={(id) => {
           setAbierto(undefined);
           setAsignando(id);
+        }}
+      />
+      <ModalNuevoPedido
+        abierto={creando}
+        onCerrar={() => setCreando(false)}
+        onCreado={(pedido) => {
+          // N01c: el pedido aparece ya en Preparando con la etiqueta "Teléfono".
+          fijar((lista = []) => [...lista.filter((p) => p.id !== pedido.id), pedido]);
+          setCreando(false);
+          setAnuncio(`Pedido ${codigoCorto(pedido.codigo)} de ${pedido.cliente.nombre} creado en preparación`);
+          recargarNegocio();
         }}
       />
       <ModalAsignarRepartidor

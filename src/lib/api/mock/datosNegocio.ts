@@ -123,13 +123,16 @@ export function lineas(...productos: [cantidad: number, nombre: string][]): Line
 
 const haceMin = (min: number, base = Date.now()) => new Date(base - min * 60_000).toISOString();
 
-/** Historial coherente con el estado: RECIBIDO al crear y un cambio por cada paso. */
-function historial(estado: EstadoPedido, creadoHaceMin: number, cliente: string, repartidor?: string): CambioEstado[] {
-  const pasos: [EstadoPedido, number, string][] = [["RECIBIDO", 0, cliente]];
+/**
+ * Historial coherente con el estado: RECIBIDO al crear y un cambio por cada paso. Los pedidos
+ * por teléfono (`creadoPor`) empiezan ya en EN_PREPARACION, creados por esa persona del negocio.
+ */
+function historial(estado: EstadoPedido, creadoHaceMin: number, cliente: string, repartidor?: string, creadoPor?: string): CambioEstado[] {
+  const pasos: [EstadoPedido, number, string][] = [creadoPor ? ["EN_PREPARACION", 0, creadoPor] : ["RECIBIDO", 0, cliente]];
   const orden: EstadoPedido[] = ["EN_PREPARACION", "LISTO", "EN_REPARTO"];
   const autores = ["Pepe García", "Ana Moreno", repartidor ? "Pepe García" : "Ana Moreno"];
   const hasta = orden.indexOf(estado);
-  for (let i = 0; i <= hasta; i++) pasos.push([orden[i]!, Math.round(((i + 1) * creadoHaceMin) / (hasta + 2)), autores[i]!]);
+  for (let i = creadoPor ? 1 : 0; i <= hasta; i++) pasos.push([orden[i]!, Math.round(((i + 1) * creadoHaceMin) / (hasta + 2)), autores[i]!]);
   return pasos.map(([nuevo, tras, autor], i) => ({
     estadoAnterior: i === 0 ? null : pasos[i - 1]![0],
     estadoNuevo: nuevo,
@@ -151,16 +154,20 @@ export function crearPedido(d: {
   nota?: string;
   tiempo?: number;
   repartidor?: RepartidorNegocio;
+  /** Pedido por teléfono (origen NEGOCIO, RF-32): quién lo creó. */
+  creadoPor?: string;
 }): PedidoNegocio {
   const id = siguienteId++;
   const subtotal = redondear(d.lineas.reduce((s, l) => s + l.importe, 0));
-  const hist = historial(d.estado, d.haceMin, d.cliente, d.repartidor?.nombre);
+  const hist = historial(d.estado, d.haceMin, d.cliente, d.repartidor?.nombre, d.creadoPor);
   return {
     id,
     codigo: `DF-${String(id).padStart(6, "0")}`,
     estado: d.estado,
+    origen: d.creadoPor ? "NEGOCIO" : "APP",
     fechaCreacion: haceMin(d.haceMin),
     cliente: { nombre: d.cliente },
+    creadoPor: d.creadoPor ?? null,
     direccionEntrega: d.direccion,
     telefonoContacto: d.telefono,
     metodoPago: d.pago,
@@ -169,7 +176,7 @@ export function crearPedido(d: {
     subtotal,
     gastosEnvio: GASTOS_ENVIO,
     total: redondear(subtotal + GASTOS_ENVIO),
-    tiempoEstimadoMin: d.estado === "RECIBIDO" ? null : (d.tiempo ?? 25),
+    tiempoEstimadoMin: d.estado === "RECIBIDO" || d.creadoPor ? null : (d.tiempo ?? 25),
     motivoRechazo: null,
     reparto: d.repartidor
       ? { id: id + 5000, repartidor: { id: d.repartidor.id, nombre: d.repartidor.nombre }, fechaAsignacion: hist.at(-1)!.fecha, fechaEntrega: null }
@@ -188,7 +195,7 @@ function entregado(p: PedidoNegocio, haceMinutos: number): PedidoNegocio {
 }
 
 const juan = repartidores[1]!;
-juan.pedidosEnReparto = 1;
+juan.pedidosEnReparto = 2;
 juan.repartosHoy++;
 
 export const pedidos: PedidoNegocio[] = [
@@ -199,6 +206,8 @@ export const pedidos: PedidoNegocio[] = [
   crearPedido({ cliente: "Lucía Ramírez", estado: "RECIBIDO", haceMin: 8, pago: "EFECTIVO", lineas: lineas([2, "Hamburguesa clásica"], [1, "Patatas fritas"], [2, "Refresco de cola"]), direccion: "C/ Asistente 17 · Osuna", telefono: "698 120 455" }),
   crearPedido({ cliente: "Antonio Pérez", estado: "RECIBIDO", haceMin: 3, pago: "TARJETA", lineas: lineas([1, "Menú DeliFast"], [1, "Nuggets (6 uds.)"], [1, "Refresco de cola"]), direccion: "Av. de la Constitución 8, 1º A · Osuna", telefono: "612 345 678", nota: "Sin cebolla en el menú, por favor." }),
   // Ya entregado hoy por Juan (sale en "Entregados" de su vista). Va al final para no mover los números de N01.
+  // Pedido por teléfono (RF-32) ya en reparto con Juan: etiqueta "Teléfono" en N01, R01 y R07.
+  crearPedido({ cliente: "Pablo Ruiz", estado: "EN_REPARTO", haceMin: 28, pago: "TARJETA", lineas: lineas([1, "Hamburguesa clásica"], [1, "Patatas fritas"]), direccion: "C/ Gordillo 5 · Osuna", telefono: "688 201 334", repartidor: juan, creadoPor: "Pepe García" }),
   entregado(crearPedido({ cliente: "Inés Campos", estado: "EN_REPARTO", haceMin: 80, pago: "EFECTIVO", lineas: lineas([1, "Serranito"], [1, "Cerveza"]), direccion: "C/ San Agustín 6 · Osuna", telefono: "633 120 974", repartidor: juan }), 52),
 ];
 

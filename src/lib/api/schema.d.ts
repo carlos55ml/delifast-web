@@ -338,7 +338,17 @@ export interface paths {
         /** Pedidos del negocio (tablero N01, RF-14) */
         get: operations["listarPedidosNegocio"];
         put?: never;
-        post?: never;
+        /**
+         * Crear un pedido por teléfono o en mostrador, sin cuenta de cliente (N09, RF-32)
+         * @description Cualquier persona del negocio (dueño o empleado) crea el pedido con el nombre, teléfono y
+         *     dirección que le da el cliente. La localidad es siempre la del negocio. Mismas reglas que
+         *     `POST /pedidos`: precios y gastos de envío de la base de datos, líneas repetidas sumadas
+         *     (máx. 50 unidades por producto) y errores 422 si el negocio está cerrado, el pedido no llega
+         *     al mínimo o un producto está agotado o no es de la carta. Lo ha validado un empleado, así
+         *     que empieza en EN_PREPARACION (`origen: NEGOCIO`) y no se puede rechazar ni cancelar;
+         *     después sigue el flujo normal (listo, asignar repartidor, entregar).
+         */
+        post: operations["crearPedidoNegocio"];
         delete?: never;
         options?: never;
         head?: never;
@@ -921,6 +931,33 @@ export interface components {
         /** @enum {string} */
         EstadoPedido: "RECIBIDO" | "EN_PREPARACION" | "LISTO" | "EN_REPARTO" | "ENTREGADO" | "RECHAZADO" | "CANCELADO";
         /**
+         * @description Quién creó el pedido: APP (el cliente desde la app) o NEGOCIO (el negocio, por teléfono o
+         *     en mostrador, RF-32). Las pantallas muestran la etiqueta "Teléfono" en los de NEGOCIO.
+         * @enum {string}
+         */
+        OrigenPedido: "APP" | "NEGOCIO";
+        NuevoPedidoNegocio: {
+            /** @example Laura Gómez */
+            nombreCliente: string;
+            /** @example 611 222 333 */
+            telefono: string;
+            /**
+             * @example C/ Sevilla 14
+             * @example 1º B
+             */
+            calle: string;
+            /** @example 41640 */
+            codigoPostal: string;
+            indicaciones?: string | null;
+            metodoPago: components["schemas"]["MetodoPago"];
+            nota?: string | null;
+            lineas: {
+                /** Format: int64 */
+                productoId: number;
+                cantidad: number;
+            }[];
+        };
+        /**
          * @description Siempre se paga al repartidor en la entrega, en efectivo o con tarjeta (datáfono).
          * @enum {string}
          */
@@ -1182,12 +1219,19 @@ export interface components {
             /** @example DF-001043 */
             codigo: string;
             estado: components["schemas"]["EstadoPedido"];
+            origen: components["schemas"]["OrigenPedido"];
             /** Format: date-time */
             fechaCreacion: string;
+            /** @description En los pedidos de origen NEGOCIO, el nombre que dio el cliente por teléfono. */
             cliente: {
                 /** @example Antonio Pérez */
                 nombre: string;
             };
+            /**
+             * @description Nombre de la persona del negocio que lo creó (solo origen NEGOCIO, N10).
+             * @example Pepe García
+             */
+            creadoPor?: string | null;
             /**
              * @description Copia de la dirección al hacer el pedido, con la localidad.
              * @example Av. de la Constitución 8
@@ -1298,6 +1342,8 @@ export interface components {
              */
             hasta: string;
             pedidos: number;
+            /** @description De `pedidos`, los creados por el propio negocio (por teléfono o en mostrador, RF-32). */
+            pedidosDelNegocio: number;
             /** @description Los del periodo anterior equivalente. */
             pedidosAnterior: number;
             facturacion: number;
@@ -1366,6 +1412,8 @@ export interface components {
                 /** Format: int64 */
                 id: number;
                 codigo: string;
+                /** @description NEGOCIO = pedido por teléfono (etiqueta "Teléfono" en R01 y R07). */
+                origen: components["schemas"]["OrigenPedido"];
                 cliente: {
                     nombre: string;
                 };
@@ -2168,6 +2216,44 @@ export interface operations {
             };
             401: components["responses"]["NoAutenticado"];
             403: components["responses"]["Prohibido"];
+        };
+    };
+    crearPedidoNegocio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NuevoPedidoNegocio"];
+            };
+        };
+        responses: {
+            /** @description Pedido creado (EN_PREPARACION) */
+            201: {
+                headers: {
+                    /** @description URL del pedido creado */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PedidoNegocio"];
+                };
+            };
+            400: components["responses"]["Validacion"];
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            /** @description El pedido incumple una regla de negocio */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
         };
     };
     obtenerPedidoNegocio: {

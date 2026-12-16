@@ -2,11 +2,11 @@ import { rolDemoNavegador } from "@/lib/auth/demo";
 import { TEXTO_TIPO_INCIDENCIA } from "@/lib/formato";
 import type {
   AltaMiembro, AltaNegocio, DatosMiembro, DatosMiNegocio, DatosNegocio, DatosProducto, EstadoIncidencia, EstadoPedido, FranjaHorario, NegocioAdmin,
-  MetodoPago, PedidoNegocio, PerfilRepartidor, Problema, ProductoCarta, RepartoRepartidor, ResumenAdmin, TipoIncidencia,
+  MetodoPago, NuevoPedidoNegocio, PedidoNegocio, PerfilRepartidor, Problema, ProductoCarta, RepartoRepartidor, ResumenAdmin, TipoIncidencia,
 } from "../tipos";
 import { incidencias, localidades, negocios, perfilAdmin, repartidoresEnRuta } from "./datos";
 import { estadisticasSimuladas } from "./estadisticas";
-import { carta, empleados, incidenciasNegocio, miNegocio, pedidos, perfilNegocio, perfilRepartidor, repartidores } from "./datosNegocio";
+import { carta, crearPedido, empleados, incidenciasNegocio, miNegocio, pedidos, perfilNegocio, perfilRepartidor, repartidores } from "./datosNegocio";
 
 /**
  * Simulador de la API (estilo MSW): responde en el navegador a las rutas del contrato
@@ -127,7 +127,7 @@ function comoReparto(p: PedidoNegocio): RepartoRepartidor {
     fechaEntrega: p.reparto!.fechaEntrega ?? null,
     metodoCobro: p.estado === "ENTREGADO" ? (cobros.get(p.id) ?? p.metodoPago) : null,
     pedido: {
-      id: p.id, codigo: p.codigo, cliente: p.cliente, direccionEntrega: p.direccionEntrega,
+      id: p.id, codigo: p.codigo, origen: p.origen, cliente: p.cliente, direccionEntrega: p.direccionEntrega,
       // Un punto de Osuna distinto para cada pedido, para ver el mapa en la demo.
       latitud: 37.2376 + ((p.id % 7) - 3) * 0.0012, longitud: -5.1033 + ((p.id % 5) - 2) * 0.0015,
       telefonoContacto: p.telefonoContacto, metodoPago: p.metodoPago, nota: p.nota ?? null, lineas: p.lineas,
@@ -298,6 +298,36 @@ export async function responderSimulado(request: Request, schemaPath: string): P
       const estados = url.searchParams.getAll("estado");
       const filtro = estados.length ? estados : ACTIVOS;
       return json(pedidos.filter((p) => filtro.includes(p.estado)).sort((a, b) => a.fechaCreacion.localeCompare(b.fechaCreacion)));
+    }
+
+    case "POST /negocio/pedidos": {
+      const d = (await request.json()) as NuevoPedidoNegocio;
+      const errores: string[] = [];
+      if (!d.nombreCliente?.trim()) errores.push("nombreCliente: no puede estar vacío");
+      if (!/^[0-9+ ]{9,20}$/.test(d.telefono ?? "")) errores.push("telefono: no es un teléfono válido");
+      if (!d.calle?.trim()) errores.push("calle: no puede estar vacía");
+      if (!/^\d{5}$/.test(d.codigoPostal ?? "")) errores.push("codigoPostal: debe tener 5 dígitos");
+      if (!d.lineas?.length) errores.push("lineas: no puede estar vacío");
+      if (errores.length) return problema(400, "Datos de entrada no válidos", { errores });
+      if (!miNegocio.abierto) return problema(422, `${miNegocio.nombre} está cerrado ahora mismo`);
+      const productos = carta.flatMap((c) => c.productos);
+      const lineas = [];
+      for (const l of d.lineas) {
+        const producto = productos.find((p) => p.id === l.productoId);
+        if (!producto) return problema(422, `El producto ${l.productoId} no está en la carta de ${miNegocio.nombre}`);
+        if (!producto.disponible) return problema(422, `${producto.nombre} está agotado`);
+        lineas.push({ nombreProducto: producto.nombre, precioUnitario: producto.precio, cantidad: l.cantidad, importe: Math.round(producto.precio * l.cantidad * 100) / 100 });
+      }
+      const subtotal = lineas.reduce((s, l) => s + l.importe, 0);
+      if (subtotal < miNegocio.pedidoMinimo) return problema(422, `El pedido mínimo de ${miNegocio.nombre} es de ${miNegocio.pedidoMinimo} €`);
+      const nuevo = crearPedido({
+        cliente: d.nombreCliente.trim(), estado: "EN_PREPARACION", haceMin: 0, pago: d.metodoPago, lineas,
+        direccion: `${d.calle.trim()}, ${d.codigoPostal} ${miNegocio.localidad.nombre}`, telefono: d.telefono.trim(),
+        nota: d.nota?.trim() || undefined, creadoPor: autorNegocio(),
+      });
+      pedidos.push(nuevo);
+      miNegocio.pedidosHoy++;
+      return json(nuevo, 201, { Location: `/negocio/pedidos/${nuevo.id}` });
     }
 
     case "GET /negocio/pedidos/{id}":

@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Boton } from "@/components/ui/Boton";
 import { Chip } from "@/components/ui/Chip";
 import { EtiquetaEstado } from "@/components/ui/EtiquetaEstado";
+import { EtiquetaOrigen } from "@/components/ui/EtiquetaOrigen";
 import { Icono } from "@/components/ui/Icono";
 import { PanelLateral } from "@/components/ui/PanelLateral";
 import { api, datos } from "@/lib/api/client";
@@ -15,7 +16,8 @@ const TIEMPOS = [15, 25, 35, 45];
 /**
  * N02 Detalle del pedido: datos del cliente, productos, totales y la acción de su estado.
  * RECIBIDO: elegir tiempo estimado y aceptar, o rechazar con motivo (RF-15). Después muestra el
- * historial de estados con sus horas (RF-16) y el siguiente paso.
+ * historial de estados con sus horas (RF-16) y el siguiente paso. Si lo creó el negocio (N10,
+ * RF-32) muestra la etiqueta "Teléfono", quién lo creó y que no se puede editar ni cancelar.
  */
 export function PanelDetallePedido({ pedido, ocupado, onCerrar, onAccion, onAsignar }: {
   pedido?: PedidoNegocio;
@@ -46,15 +48,21 @@ function Contenido({ pedido, ocupado, onCerrar, onAccion, onAsignar }: Parameter
     if (await onAccion(id, () => datos(api.POST("/pedidos/{id}/rechazar", { ...ruta, body: { motivo: motivo.trim() } })))) onCerrar();
   };
   const listo = () => onAccion(id, () => datos(api.POST("/pedidos/{id}/listo", ruta)));
+  const delNegocio = pedido.origen === "NEGOCIO";
 
   return (
     <>
       <div className="flex items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h2 id="detalle-pedido-titulo" className="texto-titulo-l">Pedido {codigoCorto(pedido.codigo)}</h2>
-          <p className="texto-pequeno text-neutro-texto-secundario">Recibido a las {hora(pedido.fechaCreacion)}</p>
+          <p className="texto-pequeno text-neutro-texto-secundario">
+            {delNegocio
+              ? `Creado${pedido.creadoPor ? ` por ${pedido.creadoPor}` : ""} a las ${hora(pedido.fechaCreacion)}`
+              : `Recibido a las ${hora(pedido.fechaCreacion)}`}
+          </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-2">
+          {delNegocio && <EtiquetaOrigen />}
           <EtiquetaEstado estado={pedido.estado} />
           <button type="button" onClick={onCerrar} aria-label="Cerrar" className="cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-marca-rojo">
             <Icono nombre="cerrar" />
@@ -120,6 +128,14 @@ function Contenido({ pedido, ocupado, onCerrar, onAccion, onAsignar }: Parameter
         )
       ) : (
         <Historial pedido={pedido} />
+      )}
+
+      {delNegocio && (
+        <p className="flex items-start gap-2.5 rounded-xl bg-neutro-fondo px-4 py-3 texto-pequeno text-neutro-texto-secundario">
+          <Icono nombre="incidencia" />
+          Pedido creado por el negocio, sin cuenta de cliente. No se puede editar ni cancelar: si surge un problema en el
+          reparto, el repartidor puede comunicar una incidencia.
+        </p>
       )}
 
       <div className="flex-1" />

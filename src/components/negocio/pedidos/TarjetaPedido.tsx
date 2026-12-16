@@ -1,9 +1,10 @@
 import { Boton } from "@/components/ui/Boton";
+import { EtiquetaOrigen } from "@/components/ui/EtiquetaOrigen";
 import type { PedidoNegocio } from "@/lib/api/tipos";
 import { TEXTO_METODO_PAGO, codigoCorto, euros, hora, resumenLineas } from "@/lib/formato";
 
 /**
- * "Tarjeta pedido" de Figma. `nuevo` resalta un pedido recién llegado (borde rojo e insignia).
+ * "Tarjeta pedido" de Figma. Los pedidos creados por el negocio llevan la etiqueta "Teléfono" (RF-32). `nuevo` resalta un pedido recién llegado (borde rojo e insignia).
  * Toda la tarjeta abre el detalle; el botón hace la acción del estado.
  */
 export function TarjetaPedido({ pedido, nuevo, accion, ocupado, onAbrir }: {
@@ -31,7 +32,10 @@ export function TarjetaPedido({ pedido, nuevo, accion, ocupado, onAbrir }: {
           <time dateTime={pedido.fechaCreacion} className="texto-pequeno text-neutro-texto-secundario">{hora(pedido.fechaCreacion)}</time>
         </div>
       </div>
-      <p className="texto-normal">{pedido.cliente.nombre}</p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="min-w-0 truncate texto-normal">{pedido.cliente.nombre}</p>
+        {pedido.origen === "NEGOCIO" && <EtiquetaOrigen />}
+      </div>
       <p className="texto-pequeno text-neutro-texto-secundario">{resumenLineas(pedido.lineas)}</p>
       <div className="h-px w-full bg-neutro-borde" />
       <div className="flex items-center justify-between">

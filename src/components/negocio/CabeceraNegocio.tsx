@@ -2,13 +2,28 @@
 
 import { useState } from "react";
 import { Cabecera } from "@/components/panel/Cabecera";
+import { Boton } from "@/components/ui/Boton";
 import { Interruptor } from "@/components/ui/Interruptor";
 import { api, datos } from "@/lib/api/client";
 import { useNegocio } from "./NegocioContexto";
 
-/** "Cabecera web" con "Mostrar abierto": el interruptor abre o cierra el negocio a mano (RF-18). */
-export function CabeceraNegocio({ titulo, subtitulo }: { titulo: string; subtitulo?: string }) {
-  return <Cabecera titulo={titulo} subtitulo={subtitulo} acciones={<InterruptorAbierto />} />;
+/**
+ * "Cabecera web" con "Mostrar abierto": el interruptor abre o cierra el negocio a mano (RF-18).
+ * Con `onNuevoPedido` ("Mostrar nuevo pedido", N01) añade el botón que abre N09 (RF-32).
+ */
+export function CabeceraNegocio({ titulo, subtitulo, onNuevoPedido }: { titulo: string; subtitulo?: string; onNuevoPedido?: () => void }) {
+  return (
+    <Cabecera
+      titulo={titulo}
+      subtitulo={subtitulo}
+      acciones={
+        <>
+          {onNuevoPedido && <Boton onClick={onNuevoPedido}>+ Nuevo pedido</Boton>}
+          <InterruptorAbierto />
+        </>
+      }
+    />
+  );
 }
 
 function InterruptorAbierto() {
