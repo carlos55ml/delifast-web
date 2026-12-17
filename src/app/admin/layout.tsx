@@ -6,6 +6,7 @@ import { ProveedorUsuario } from "@/components/panel/UsuarioContexto";
 const secciones: Seccion[] = [
   { href: "/admin", texto: "Resumen", icono: "resumen" },
   { href: "/admin/negocios", texto: "Negocios", icono: "negocios" },
+  { href: "/admin/historico", texto: "Histórico", icono: "historico" },
   { href: "/admin/incidencias", texto: "Incidencias", icono: "incidencias" },
 ];
 
@@ -15,9 +16,10 @@ export const metadata: Metadata = { title: { default: "Administración", templat
 export default function LayoutAdmin({ children }: LayoutProps<"/admin">) {
   return (
     <ProveedorUsuario>
-      <div className="flex min-h-dvh">
+      <div className="flex h-dvh">
         <BarraLateral etiqueta="Administración" secciones={secciones} descripcionUsuario="Administrador" />
-        <div className="flex min-w-0 flex-1 flex-col">
+        {/* Como en /negocio, la columna hace su propio scroll (el histórico desplaza solo su lista). */}
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
           <AvisoModo />
           {children}
         </div>

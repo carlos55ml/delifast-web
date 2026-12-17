@@ -6,6 +6,7 @@ import type {
 } from "../tipos";
 import { incidencias, localidades, negocios, perfilAdmin, repartidoresEnRuta } from "./datos";
 import { estadisticasSimuladas } from "./estadisticas";
+import { aDetalle, aFila, csv, filtrar, resumir, todosLosPedidos } from "./historico";
 import { carta, crearPedido, empleados, incidenciasNegocio, miNegocio, pedidos, perfilNegocio, perfilRepartidor, repartidores } from "./datosNegocio";
 
 /**
@@ -306,7 +307,7 @@ export async function responderSimulado(request: Request, schemaPath: string): P
       if (!d.nombreCliente?.trim()) errores.push("nombreCliente: no puede estar vacío");
       if (!/^[0-9+ ]{9,20}$/.test(d.telefono ?? "")) errores.push("telefono: no es un teléfono válido");
       if (!d.calle?.trim()) errores.push("calle: no puede estar vacía");
-      if (!/^\d{5}$/.test(d.codigoPostal ?? "")) errores.push("codigoPostal: debe tener 5 dígitos");
+      if (d.codigoPostal != null && !/^\d{5}$/.test(d.codigoPostal)) errores.push("codigoPostal: debe tener 5 dígitos");
       if (!d.lineas?.length) errores.push("lineas: no puede estar vacío");
       if (errores.length) return problema(400, "Datos de entrada no válidos", { errores });
       if (!miNegocio.abierto) return problema(422, `${miNegocio.nombre} está cerrado ahora mismo`);
@@ -322,7 +323,7 @@ export async function responderSimulado(request: Request, schemaPath: string): P
       if (subtotal < miNegocio.pedidoMinimo) return problema(422, `El pedido mínimo de ${miNegocio.nombre} es de ${miNegocio.pedidoMinimo} €`);
       const nuevo = crearPedido({
         cliente: d.nombreCliente.trim(), estado: "EN_PREPARACION", haceMin: 0, pago: d.metodoPago, lineas,
-        direccion: `${d.calle.trim()}, ${d.codigoPostal} ${miNegocio.localidad.nombre}`, telefono: d.telefono.trim(),
+        direccion: `${d.calle.trim()}, ${d.codigoPostal ? `${d.codigoPostal} ` : ""}${miNegocio.localidad.nombre}`, telefono: d.telefono.trim(),
         nota: d.nota?.trim() || undefined, creadoPor: autorNegocio(),
       });
       pedidos.push(nuevo);
@@ -569,6 +570,47 @@ export async function responderSimulado(request: Request, schemaPath: string): P
           .filter((i) => negocioId === null || i.negocio.id === Number(negocioId))
           .sort(porFechaDesc),
       );
+    }
+
+    case "GET /negocio/historico":
+    case "GET /admin/pedidos": {
+      const admin = schemaPath === "/admin/pedidos";
+      const lista = filtrar(todosLosPedidos().filter((x) => admin || x.negocioId === perfilNegocio.negocioId), url.searchParams);
+      const pagina = Number(url.searchParams.get("pagina") ?? 0);
+      const tamano = Number(url.searchParams.get("tamano") ?? 20);
+      if (!Number.isInteger(pagina) || pagina < 0 || !Number.isInteger(tamano) || tamano < 1 || tamano > 100)
+        return problema(400, "Datos de entrada no válidos", { errores: ["tamano: debe estar entre 1 y 100"] });
+      return json({
+        contenido: lista.slice(pagina * tamano, (pagina + 1) * tamano).map(aFila),
+        pagina,
+        tamano,
+        totalElementos: lista.length,
+        totalPaginas: Math.ceil(lista.length / tamano),
+        resumen: resumir(lista),
+      });
+    }
+
+    case "GET /negocio/historico/{id}":
+    case "GET /admin/pedidos/{id}": {
+      const admin = schemaPath.startsWith("/admin/");
+      const idHistorico = Number(url.pathname.split("/").at(-1));
+      const encontrado = todosLosPedidos().find((x) => x.pedido.id === idHistorico && (admin || x.negocioId === perfilNegocio.negocioId));
+      return encontrado ? json(aDetalle(encontrado)) : problema(404, `No existe el pedido ${idHistorico}`);
+    }
+
+    case "GET /negocio/historico/exportar":
+    case "GET /admin/pedidos/exportar": {
+      const admin = schemaPath.startsWith("/admin/");
+      const formato = url.searchParams.get("formato");
+      if (formato !== "CSV" && formato !== "XLSX") return problema(400, "Datos de entrada no válidos", { errores: ["formato: debe ser CSV o XLSX"] });
+      if (formato === "XLSX") return problema(501, "En el modo de demostración solo se exporta a CSV. El Excel (.xlsx) lo genera el backend.");
+      const lista = filtrar(todosLosPedidos().filter((x) => admin || x.negocioId === perfilNegocio.negocioId), url.searchParams);
+      if (lista.length > 10_000) return problema(422, "Hay más de 10 000 pedidos con estos filtros. Acota las fechas.");
+      const porProducto = url.searchParams.get("modo") === "PRODUCTO";
+      const nombre = `pedidos-${admin ? "delifast" : "hamburgueseria-pepe"}-${new Date().toISOString().slice(0, 10)}${porProducto ? "-productos" : ""}.csv`;
+      return new Response(csv(lista, { admin, porProducto }), {
+        headers: { "Content-Type": "text/csv; charset=UTF-8", "Content-Disposition": `attachment; filename="${nombre}"` },
+      });
     }
 
     default:

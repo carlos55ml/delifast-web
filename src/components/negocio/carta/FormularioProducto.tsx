@@ -94,7 +94,7 @@ function Contenido({ producto, categorias, categoriaInicial, onCerrar, onGuardad
           defaultValue={producto ? importeEditable(producto.precio) : ""}
           placeholder="6,50"
           error={errores.precio}
-          className="sm:max-w-[160px]"
+          className="sm:max-w-[10rem]"
         />
       </div>
       <CampoTexto etiqueta="Descripción (opcional)" name="descripcion" defaultValue={producto?.descripcion ?? ""} placeholder="Ternera, queso, lechuga y tomate" maxLength={300} error={errores.descripcion} />
@@ -105,7 +105,7 @@ function Contenido({ producto, categorias, categoriaInicial, onCerrar, onGuardad
             <option key={c.id} value={c.id}>{c.nombre}</option>
           ))}
         </CampoSelect>
-        <div className="flex h-[52px] flex-1 items-center gap-2">
+        <div className="flex h-[3.25rem] flex-1 items-center gap-2">
           <Interruptor activado={disponible} onChange={setDisponible} etiqueta="Disponible" />
           <span className={`texto-normal ${disponible ? "" : "text-estado-error"}`}>{disponible ? "Disponible" : "Agotado"}</span>
         </div>

@@ -60,7 +60,7 @@ export function HojaIncidencia({ reparto, abierta, onCerrar, onEnviada }: {
           value={descripcion}
           onChange={(e) => setDescripcion(e.target.value)}
           placeholder="He llamado dos veces y no contesta."
-          className="w-full resize-none rounded-xl border border-neutro-borde px-4 py-3 texto-normal outline-none placeholder:text-neutro-texto-secundario focus:border-2 focus:border-marca-rojo focus:px-[15px] focus:py-[11px]"
+          className="w-full resize-none rounded-xl border border-neutro-borde px-4 py-3 texto-normal outline-none placeholder:text-neutro-texto-secundario focus:border-2 focus:border-marca-rojo focus:px-[0.9375rem] focus:py-[0.6875rem]"
         />
       </div>
       {error && <p role="alert" className="texto-pequeno text-estado-error">{error}</p>}

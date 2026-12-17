@@ -10,7 +10,7 @@ import { useUsuario } from "./UsuarioContexto";
 
 export type Seccion = { href: string; texto: string; icono: NombreIcono };
 
-const elemento = "flex h-11 w-full items-center gap-3 rounded-[10px] px-3 py-2.5 texto-normal transition focus-visible:outline-2 focus-visible:outline-marca-rojo";
+const elemento = "flex h-11 w-full items-center gap-3 rounded-[0.625rem] px-3 py-2.5 texto-normal transition focus-visible:outline-2 focus-visible:outline-marca-rojo";
 
 /**
  * "Barra lateral/Admin" y "Barra lateral/Negocio" de Figma. La primera sección es la de inicio
@@ -27,7 +27,7 @@ export function BarraLateral({ etiqueta, secciones, descripcionUsuario }: {
   const inicio = secciones[0]!.href;
 
   return (
-    <nav aria-label={etiqueta} className="sticky top-0 flex h-dvh w-[264px] shrink-0 flex-col gap-1 border-r border-neutro-borde bg-white px-4 pt-6 pb-5">
+    <nav aria-label={etiqueta} className="sticky top-0 flex h-dvh w-[16.5rem] shrink-0 flex-col gap-1 border-r border-neutro-borde bg-white px-4 pt-6 pb-5">
       <Link href={inicio} className="pb-6 pl-3" aria-label={`DeliFast: ir a ${secciones[0]!.texto.toLowerCase()}`}>
         <Logo />
       </Link>

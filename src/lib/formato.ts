@@ -52,6 +52,17 @@ export function fechaRelativa(iso: string, ahora = new Date()): string {
   return `${corta}, ${hora}`;
 }
 
+/**
+ * "17/12 · 13:48" (histórico). Con `conAnio`, o si no es de este año: "17/12/2026 · 13:48".
+ */
+export function fechaHoraCorta(iso: string, { conAnio = false } = {}): string {
+  const fecha = new Date(iso);
+  const anio = (f: Date) => new Intl.DateTimeFormat("es-ES", { year: "numeric", timeZone: ZONA }).format(f);
+  const conElAnio = conAnio || anio(fecha) !== anio(new Date());
+  const dia = new Intl.DateTimeFormat("es-ES", { day: "2-digit", month: "2-digit", year: conElAnio ? "numeric" : undefined, timeZone: ZONA }).format(fecha);
+  return `${dia} · ${hora(iso)}`;
+}
+
 /** Solo la hora: "13:10" */
 export function hora(iso: string): string {
   return new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit", timeZone: ZONA }).format(new Date(iso));

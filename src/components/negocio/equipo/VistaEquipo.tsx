@@ -57,10 +57,10 @@ export function VistaEquipo() {
     <>
       <CabeceraNegocio titulo="Equipo" subtitulo="Solo el dueño puede crear cuentas de empleados y repartidores" />
       <main className="flex flex-col gap-6 px-8 py-7">
-        {errorActivo && <p role="alert" className="rounded-[10px] bg-marca-rojo-claro px-4 py-2.5 texto-pequeno text-estado-error">{errorActivo}</p>}
+        {errorActivo && <p role="alert" className="rounded-[0.625rem] bg-marca-rojo-claro px-4 py-2.5 texto-pequeno text-estado-error">{errorActivo}</p>}
 
         <Tarjeta titulo="Empleados" subtitulo="Tienen acceso a todo el panel" accion={botonAlta("empleado", "+ Añadir empleado")}>
-          <Tabla columnas={["Nombre", "Email", "Rol", "Estado"]} anchos={["", "w-[280px]", "w-[140px]", "w-[140px]"]} consulta={empleados}>
+          <Tabla columnas={["Nombre", "Email", "Rol", "Estado"]} anchos={["", "w-[17.5rem]", "w-[8.75rem]", "w-[8.75rem]"]} consulta={empleados}>
             {empleados.datos?.map((e) => (
               <tr key={e.id} className="border-b border-neutro-borde">
                 <td className={`${celda} texto-destacado`}>{e.nombre}</td>
@@ -68,7 +68,7 @@ export function VistaEquipo() {
                 <td className={`${celda} texto-normal`}>{e.esDueno ? "Dueño" : "Empleado"}</td>
                 <td className={celda}>
                   {e.esDueno ? (
-                    <span className="inline-flex w-[140px] rounded-full bg-neutro-gris px-2.5 py-1 texto-etiqueta text-neutro-texto-secundario">Siempre activo</span>
+                    <span className="inline-flex w-[8.75rem] rounded-full bg-neutro-gris px-2.5 py-1 texto-etiqueta text-neutro-texto-secundario">Siempre activo</span>
                   ) : (
                     <EstadoActivo activo={e.activo} nombre={e.nombre} onCambio={(v) => cambiarActivo("empleado", e.id, v)} />
                   )}
@@ -83,7 +83,7 @@ export function VistaEquipo() {
         </Tarjeta>
 
         <Tarjeta titulo="Repartidores" subtitulo="Una cuenta desactivada no puede iniciar sesión" accion={botonAlta("repartidor", "+ Añadir repartidor")}>
-          <Tabla columnas={["Nombre", "Teléfono", "Repartos hoy", "Estado"]} anchos={["", "w-[180px]", "w-[140px]", "w-[140px]"]} consulta={repartidores}>
+          <Tabla columnas={["Nombre", "Teléfono", "Repartos hoy", "Estado"]} anchos={["", "w-[11.25rem]", "w-[8.75rem]", "w-[8.75rem]"]} consulta={repartidores}>
             {repartidores.datos?.map((r) => (
               <tr key={r.id} className="border-b border-neutro-borde">
                 <td className={celda}>
@@ -134,11 +134,11 @@ function Tabla({ columnas, anchos, consulta, children }: {
   if (!consulta.datos) return <EstadoTabla>Cargando…</EstadoTabla>;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[720px] border-collapse">
+      <table className="w-full min-w-[45rem] border-collapse">
         <thead>
           <tr className="border-b border-neutro-borde">
             {columnas.map((c, i) => <th key={c} scope="col" className={`${cabecera} ${anchos[i]}`}>{c}</th>)}
-            <th scope="col" className="w-[60px] py-2"><span className="sr-only">Acciones</span></th>
+            <th scope="col" className="w-[3.75rem] py-2"><span className="sr-only">Acciones</span></th>
           </tr>
         </thead>
         <tbody>{children}</tbody>

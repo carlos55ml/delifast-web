@@ -94,7 +94,7 @@ function OpcionRepartidor({ repartidor, seleccionado, onElegir }: { repartidor: 
   return (
     <label
       className={`flex cursor-pointer items-center gap-3 rounded-xl px-3.5 py-3 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-marca-rojo ${
-        seleccionado ? "border-2 border-marca-rojo bg-marca-rojo-claro px-[13px] py-[11px]" : "border border-neutro-borde hover:bg-neutro-fondo"
+        seleccionado ? "border-2 border-marca-rojo bg-marca-rojo-claro px-[0.8125rem] py-[0.6875rem]" : "border border-neutro-borde hover:bg-neutro-fondo"
       }`}
     >
       <input type="radio" name="repartidor" value={repartidor.id} checked={seleccionado} onChange={onElegir} className="sr-only" />

@@ -37,15 +37,24 @@
 
 @layer components {
   /* Estilos de texto de Figma */
-  .texto-titulo-xl { @apply font-display text-[28px] leading-9 font-bold; }
-  .texto-titulo-l { @apply font-display text-[22px] leading-7 font-bold; }
-  .texto-subtitulo { @apply font-display text-[17px] leading-6 font-semibold; }
-  .texto-normal { @apply text-[15px] leading-[22px] font-normal; }
-  .texto-destacado { @apply text-[15px] leading-[22px] font-semibold; }
-  .texto-pequeno { @apply text-[13px] leading-[18px] font-normal; }
+  .texto-titulo-xl { @apply font-display text-[1.75rem] leading-9 font-bold; }
+  .texto-titulo-l { @apply font-display text-[1.375rem] leading-7 font-bold; }
+  .texto-subtitulo { @apply font-display text-[1.0625rem] leading-6 font-semibold; }
+  .texto-normal { @apply text-[0.9375rem] leading-[1.375rem] font-normal; }
+  .texto-destacado { @apply text-[0.9375rem] leading-[1.375rem] font-semibold; }
+  .texto-pequeno { @apply text-[0.8125rem] leading-[1.125rem] font-normal; }
   .texto-etiqueta { @apply text-xs leading-4 font-medium; }
 
   .degradado-marca { @apply bg-linear-to-r from-marca-rojo to-marca-naranja; }
+}
+
+/*
+ * El panel se usa en pantallas táctiles de escritorio (1920 × 1080): a partir de 1024 px de
+ * ancho toda la interfaz es un 12,5 % más grande. Los tamaños van en rem para que escalen
+ * juntos; en el móvil (vista del repartidor) se queda en 16 px.
+ */
+@media (min-width: 1024px) {
+  html { font-size: 112.5%; }
 }
 
 body {

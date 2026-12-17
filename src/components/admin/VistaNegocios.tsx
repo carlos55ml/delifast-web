@@ -80,14 +80,14 @@ export function VistaNegocios() {
           accion={<Boton onClick={() => setFormulario({ abierto: true })}>+ Dar de alta negocio</Boton>}
         >
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] border-collapse text-left">
+            <table className="w-full min-w-[51.25rem] border-collapse text-left">
               <thead>
                 <tr className="border-b border-neutro-borde texto-etiqueta text-neutro-texto-secundario">
                   <th className="py-2 pr-4 font-medium">Negocio</th>
-                  <th className="w-[150px] py-2 pr-4 font-medium">Localidad</th>
-                  <th className="w-[190px] py-2 pr-4 font-medium">Dueño</th>
-                  <th className="w-[110px] py-2 pr-4 font-medium">Pedidos hoy</th>
-                  <th className="w-[150px] py-2 pr-4 font-medium">Estado</th>
+                  <th className="w-[9.375rem] py-2 pr-4 font-medium">Localidad</th>
+                  <th className="w-[11.875rem] py-2 pr-4 font-medium">Dueño</th>
+                  <th className="w-[6.875rem] py-2 pr-4 font-medium">Pedidos hoy</th>
+                  <th className="w-[9.375rem] py-2 pr-4 font-medium">Estado</th>
                   <th className="w-10 py-2"><span className="sr-only">Acciones</span></th>
                 </tr>
               </thead>

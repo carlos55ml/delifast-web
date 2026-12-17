@@ -32,7 +32,7 @@ export function VistaConfiguracion() {
         ) : (
           <>
             <FormularioDatos negocio={negocio} onGuardado={fijar} />
-            <section aria-labelledby="titulo-horario" className={`${tarjeta} gap-3 lg:w-[420px] lg:shrink-0`}>
+            <section aria-labelledby="titulo-horario" className={`${tarjeta} gap-3 lg:w-[26.25rem] lg:shrink-0`}>
               <AbiertoAhora negocio={negocio} onCambio={fijar} />
               <h2 id="titulo-horario" className="texto-subtitulo">Horario de apertura</h2>
               <dl>
@@ -110,7 +110,7 @@ function FormularioDatos({ negocio, onGuardado }: { negocio: MiNegocio; onGuarda
   }
 
   return (
-    <form onSubmit={enviar} noValidate aria-labelledby="titulo-datos" className={`${tarjeta} min-w-0 flex-1 gap-[18px]`}>
+    <form onSubmit={enviar} noValidate aria-labelledby="titulo-datos" className={`${tarjeta} min-w-0 flex-1 gap-[1.125rem]`}>
       <h2 id="titulo-datos" className="texto-subtitulo">Datos del negocio</h2>
       <SelectorImagen
         actual={negocio.logoUrl}
@@ -120,9 +120,9 @@ function FormularioDatos({ negocio, onGuardado }: { negocio: MiNegocio; onGuarda
         vista={(url) =>
           url ? (
             // eslint-disable-next-line @next/next/no-img-element -- logo de Supabase Storage (o blob: en el simulador)
-            <img src={url} alt="Logo del negocio" width={72} height={72} className="size-[72px] shrink-0 rounded-full object-cover" />
+            <img src={url} alt="Logo del negocio" width={72} height={72} className="size-[4.5rem] shrink-0 rounded-full object-cover" />
           ) : (
-            <span aria-hidden className="flex size-[72px] shrink-0 items-center justify-center rounded-full bg-marca-rojo-claro texto-titulo-l text-marca-rojo">
+            <span aria-hidden className="flex size-[4.5rem] shrink-0 items-center justify-center rounded-full bg-marca-rojo-claro texto-titulo-l text-marca-rojo">
               {iniciales(negocio.nombre)}
             </span>
           )

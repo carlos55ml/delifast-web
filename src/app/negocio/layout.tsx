@@ -14,7 +14,7 @@ export default function LayoutNegocio({ children }: LayoutProps<"/negocio">) {
         <div className="flex h-dvh">
           <BarraLateralNegocio />
           {/* La columna hace su propio scroll: así el tablero de pedidos ocupa el alto de la pantalla y cada columna se desplaza por separado. */}
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+          <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
             <AvisoModo />
             {children}
           </div>

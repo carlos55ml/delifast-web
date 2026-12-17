@@ -65,7 +65,7 @@ export function FormularioLogin() {
 
   return (
     <form onSubmit={entrar} className="flex flex-col gap-5">
-      {aviso && <p role="status" className="rounded-[10px] bg-estado-exito-fondo px-3 py-2 texto-pequeno text-estado-exito-texto">{aviso}</p>}
+      {aviso && <p role="status" className="rounded-[0.625rem] bg-estado-exito-fondo px-3 py-2 texto-pequeno text-estado-exito-texto">{aviso}</p>}
       <CampoTexto etiqueta="Email" name="email" type="email" required autoComplete="email" placeholder="tu@email.com" />
       <div className="flex flex-col gap-2">
         <CampoTexto etiqueta="Contraseña" name="password" type="password" required autoComplete="current-password" placeholder="••••••••" />
@@ -86,7 +86,7 @@ function entrarDemo(rol: Rol) {
 function EntradaDemo() {
   return (
     <div className="flex flex-col gap-3">
-      <p role="note" className="rounded-[10px] bg-estado-aviso-fondo px-3 py-2 texto-pequeno text-estado-aviso-texto">
+      <p role="note" className="rounded-[0.625rem] bg-estado-aviso-fondo px-3 py-2 texto-pequeno text-estado-aviso-texto">
         Modo demostración: elige con qué cuenta de ejemplo entrar.
       </p>
       <Boton tamano="grande" onClick={() => entrarDemo("NEGOCIO")}>Entrar como negocio</Boton>

@@ -18,7 +18,7 @@ export default function LayoutRepartidor({ children }: LayoutProps<"/repartidor"
   return (
     <ProveedorUsuario>
       <ProveedorPerfilRepartidor>
-      <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col bg-neutro-fondo shadow-tarjeta">
+      <div className="mx-auto flex min-h-dvh w-full max-w-[26.875rem] flex-col bg-neutro-fondo shadow-tarjeta">
         <AvisoModo />
         {children}
       </div>

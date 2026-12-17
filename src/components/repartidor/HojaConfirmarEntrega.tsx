@@ -35,8 +35,8 @@ export function HojaConfirmarEntrega({ reparto, abierta, onCerrar, onEntregado }
     const activa = metodo === valor;
     return (
       <label
-        className={`flex flex-1 cursor-pointer flex-col items-center gap-2 rounded-[14px] py-4 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-marca-rojo ${
-          activa ? "border-2 border-marca-rojo bg-marca-rojo-claro py-[15px] text-marca-rojo" : "border border-neutro-borde"
+        className={`flex flex-1 cursor-pointer flex-col items-center gap-2 rounded-[0.875rem] py-4 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-marca-rojo ${
+          activa ? "border-2 border-marca-rojo bg-marca-rojo-claro py-[0.9375rem] text-marca-rojo" : "border border-neutro-borde"
         }`}
       >
         <input type="radio" name="metodo-cobro" value={valor} checked={activa} onChange={() => setMetodo(valor)} className="sr-only" />
@@ -50,7 +50,7 @@ export function HojaConfirmarEntrega({ reparto, abierta, onCerrar, onEntregado }
     <HojaInferior abierta={abierta} onCerrar={onCerrar} etiquetadaPor="titulo-entrega">
       <h2 id="titulo-entrega" className="texto-titulo-l">Confirmar entrega</h2>
       <p className="texto-pequeno text-neutro-texto-secundario">Pedido {codigoCorto(reparto.pedido.codigo)} · {reparto.pedido.cliente.nombre}</p>
-      <div className="flex flex-col items-center gap-0.5 rounded-[14px] bg-neutro-fondo py-3">
+      <div className="flex flex-col items-center gap-0.5 rounded-[0.875rem] bg-neutro-fondo py-3">
         <span className="texto-pequeno text-neutro-texto-secundario">Importe a cobrar</span>
         <span className="texto-titulo-xl">{euros(reparto.pedido.total)}</span>
       </div>

@@ -5,6 +5,7 @@ export type NombreIcono =
   | "pedidos" | "pedidos-activo" | "carta" | "carta-activo" | "estadisticas" | "estadisticas-activo"
   | "equipo" | "equipo-activo" | "configuracion" | "configuracion-activo"
   | "telefono" | "ubicacion" | "nota" | "papelera" | "moto" | "moto-activo"
+  | "historico" | "historico-activo"
   | "reloj" | "efectivo" | "efectivo-activo" | "tarjeta" | "tarjeta-activo" | "perfil" | "perfil-activo" | "atras" | "negocio";
 
 export function Icono({ nombre, className = "" }: { nombre: NombreIcono; className?: string }) {

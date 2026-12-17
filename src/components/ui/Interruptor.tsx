@@ -18,7 +18,7 @@ export function Interruptor({
       aria-label={etiqueta}
       disabled={deshabilitado}
       onClick={() => onChange(!activado)}
-      className="relative h-6 w-11 shrink-0 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-rojo disabled:cursor-wait disabled:opacity-60"
+      className="relative h-[1.75rem] w-[3.25rem] shrink-0 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-rojo disabled:cursor-wait disabled:opacity-60"
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- icono SVG estático de Figma */}
       <img
@@ -26,7 +26,7 @@ export function Interruptor({
         alt=""
         width={44}
         height={24}
-        className="block"
+        className="block h-full w-full"
       />
     </button>
   );

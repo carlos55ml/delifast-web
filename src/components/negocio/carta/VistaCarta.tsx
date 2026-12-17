@@ -61,7 +61,7 @@ export function VistaCarta() {
           <EstadoTabla error onReintentar={recargar}>No se ha podido cargar la carta. {error.message}</EstadoTabla>
         ) : (
           <>
-            <section aria-labelledby="titulo-categorias" className={`${tarjeta} gap-1.5 lg:w-[280px] lg:shrink-0`}>
+            <section aria-labelledby="titulo-categorias" className={`${tarjeta} gap-1.5 lg:w-[17.5rem] lg:shrink-0`}>
               <div className="flex items-center justify-between pb-2">
                 <h2 id="titulo-categorias" className="texto-subtitulo">Categorías</h2>
                 <Boton tipo="fantasma" onClick={() => setFormCategoria({})}>+ Nueva</Boton>
@@ -77,7 +77,7 @@ export function VistaCarta() {
                         type="button"
                         onClick={() => setElegidaId(c.id)}
                         aria-current={activa ? "true" : undefined}
-                        className={`flex w-full cursor-pointer items-center justify-between rounded-[10px] px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-marca-rojo ${
+                        className={`flex w-full cursor-pointer items-center justify-between rounded-[0.625rem] px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-marca-rojo ${
                           activa ? "bg-marca-rojo-claro texto-destacado text-marca-rojo" : "texto-normal hover:bg-neutro-fondo"
                         }`}
                       >
@@ -111,13 +111,13 @@ export function VistaCarta() {
               {errorDisponible && <p role="alert" className="pb-2 texto-pequeno text-estado-error">{errorDisponible}</p>}
 
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[620px] border-collapse">
+                <table className="w-full min-w-[38.75rem] border-collapse">
                   <thead>
                     <tr className="border-b border-neutro-borde text-left texto-etiqueta text-neutro-texto-secundario">
                       <th scope="col" className="py-2 pr-4 font-medium">Producto</th>
-                      <th scope="col" className="w-[110px] py-2 pr-4 font-medium">Precio</th>
-                      <th scope="col" className="w-[150px] py-2 pr-4 font-medium">Disponible</th>
-                      <th scope="col" className="w-[80px] py-2"><span className="sr-only">Acciones</span></th>
+                      <th scope="col" className="w-[6.875rem] py-2 pr-4 font-medium">Precio</th>
+                      <th scope="col" className="w-[9.375rem] py-2 pr-4 font-medium">Disponible</th>
+                      <th scope="col" className="w-[5rem] py-2"><span className="sr-only">Acciones</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -219,9 +219,9 @@ export function VistaCarta() {
 
 /** Foto del producto (Supabase Storage) o el hueco rojo claro de Figma si no tiene. */
 export function FotoProducto({ producto, tamano = 48 }: { producto: Pick<ProductoCarta, "fotoUrl" | "nombre">; tamano?: number }) {
-  if (!producto.fotoUrl) return <span aria-hidden className="block shrink-0 rounded-[10px] bg-marca-rojo-claro" style={{ width: tamano, height: tamano }} />;
+  if (!producto.fotoUrl) return <span aria-hidden className="block shrink-0 rounded-[0.625rem] bg-marca-rojo-claro" style={{ width: tamano, height: tamano }} />;
   return (
     // eslint-disable-next-line @next/next/no-img-element -- la foto viene de Supabase Storage (o de un blob: en el simulador)
-    <img src={producto.fotoUrl} alt="" width={tamano} height={tamano} className="block shrink-0 rounded-[10px] object-cover" style={{ width: tamano, height: tamano }} />
+    <img src={producto.fotoUrl} alt="" width={tamano} height={tamano} className="block shrink-0 rounded-[0.625rem] object-cover" style={{ width: tamano, height: tamano }} />
   );
 }

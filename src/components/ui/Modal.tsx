@@ -15,8 +15,8 @@ export function Modal({ titulo, junto, subtitulo, abierto, onCerrar, children, t
   abierto: boolean;
   onCerrar: () => void;
   children: ReactNode;
-  /** normal = 600 px (A03); compacto = 480 px (N08); ancho = 1120 px (N09). */
-  tamano?: "normal" | "compacto" | "ancho";
+  /** normal = 600 px (A03); compacto = 480 px (N08); medio = 880 px (N12); ancho = 1120 px (N09). */
+  tamano?: "normal" | "compacto" | "medio" | "ancho";
 }) {
   const ref = useRef<HTMLDialogElement>(null);
 
@@ -37,7 +37,7 @@ export function Modal({ titulo, junto, subtitulo, abierto, onCerrar, children, t
       onClose={onCerrar}
       onClick={(e) => e.target === ref.current && onCerrar()}
       aria-labelledby="modal-titulo"
-      className={`m-auto max-w-[calc(100vw-32px)] rounded-[20px] bg-white p-0 text-neutro-texto shadow-tarjeta backdrop:bg-black/40 ${{ normal: "w-[600px]", compacto: "w-[480px]", ancho: "w-[1120px]" }[tamano]}`}
+      className={`m-auto max-w-[calc(100vw-32px)] rounded-[1.25rem] bg-white p-0 text-neutro-texto shadow-tarjeta backdrop:bg-black/40 ${{ normal: "w-[37.5rem]", compacto: "w-[30rem]", medio: "w-[55rem]", ancho: "w-[70rem]" }[tamano]}`}
     >
       <div className={`flex flex-col ${tamano === "compacto" ? "gap-3.5 px-7 py-6" : "gap-4 px-8 py-7"}`}>
         <div className="flex items-center justify-between gap-4">
@@ -48,7 +48,7 @@ export function Modal({ titulo, junto, subtitulo, abierto, onCerrar, children, t
             </div>
             {subtitulo && <p className="texto-pequeno text-neutro-texto-secundario">{subtitulo}</p>}
           </div>
-          <button type="button" onClick={onCerrar} aria-label="Cerrar" className="cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-marca-rojo">
+          <button type="button" onClick={onCerrar} aria-label="Cerrar" className="-m-2 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-neutro-fondo focus-visible:outline-2 focus-visible:outline-marca-rojo">
             <Icono nombre="cerrar" />
           </button>
         </div>

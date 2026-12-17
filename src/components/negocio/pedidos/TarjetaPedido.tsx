@@ -20,8 +20,8 @@ export function TarjetaPedido({ pedido, nuevo, accion, ocupado, onAbrir }: {
     <article
       onClick={onAbrir}
       aria-label={`Pedido ${codigoCorto(pedido.codigo)} de ${pedido.cliente.nombre}${nuevo ? ", nuevo" : ""}`}
-      className={`flex w-full cursor-pointer flex-col gap-2.5 rounded-[14px] bg-white p-4 drop-shadow-[0_4px_8px_rgba(0,0,0,0.08)] transition hover:drop-shadow-[0_6px_12px_rgba(0,0,0,0.12)] ${
-        nuevo ? "border-2 border-marca-rojo p-[14px]" : ""
+      className={`flex w-full cursor-pointer flex-col gap-2.5 rounded-[0.875rem] bg-white p-4 drop-shadow-[0_4px_8px_rgba(0,0,0,0.08)] transition hover:drop-shadow-[0_6px_12px_rgba(0,0,0,0.12)] ${
+        nuevo ? "border-2 border-marca-rojo p-[0.875rem]" : ""
       }`}
     >
       <div className="flex items-center justify-between gap-2">
@@ -40,7 +40,7 @@ export function TarjetaPedido({ pedido, nuevo, accion, ocupado, onAbrir }: {
       </div>
       <p className="texto-pequeno text-neutro-texto-secundario">{resumenLineas(pedido.lineas)}</p>
       {pedido.reparto && (
-        <p className="flex items-start gap-2 rounded-[10px] bg-neutro-fondo px-2.5 py-1.5 texto-pequeno">
+        <p className="flex items-start gap-2 rounded-[0.625rem] bg-neutro-fondo px-2.5 py-1.5 texto-pequeno">
           <Icono nombre="moto" className="size-5!" />
           <span className="min-w-0">
             <span className="sr-only">Repartidor: </span>

@@ -43,13 +43,13 @@ export function VistaResumen() {
         <div className="flex flex-col items-start gap-6 xl:flex-row">
           <Tarjeta titulo="Pedidos de hoy por negocio" className="w-full min-w-0 flex-1">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px] border-collapse text-left">
+              <table className="w-full min-w-[35rem] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-neutro-borde texto-etiqueta text-neutro-texto-secundario">
                     <th className="py-2 pr-4 font-medium">Negocio</th>
                     <th className="w-40 py-2 pr-4 font-medium">Localidad</th>
-                    <th className="w-[100px] py-2 pr-4 font-medium">Pedidos</th>
-                    <th className="w-[140px] py-2 font-medium">Estado</th>
+                    <th className="w-[6.25rem] py-2 pr-4 font-medium">Pedidos</th>
+                    <th className="w-[8.75rem] py-2 font-medium">Estado</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -70,7 +70,7 @@ export function VistaResumen() {
             {resumen?.pedidosHoyPorNegocio.length === 0 && <EstadoTabla>Aún no hay negocios activos.</EstadoTabla>}
           </Tarjeta>
 
-          <Tarjeta className="w-full shrink-0 gap-3 xl:w-[380px]">
+          <Tarjeta className="w-full shrink-0 gap-3 xl:w-[23.75rem]">
             <h2 className="texto-subtitulo">Incidencias recientes</h2>
             {resumen?.incidenciasRecientes.length === 0 && <p className="texto-normal text-neutro-texto-secundario">No hay incidencias abiertas.</p>}
             <ul className="flex flex-col gap-3">
@@ -88,7 +88,7 @@ export function VistaResumen() {
             </ul>
             <Link
               href="/admin/incidencias"
-              className="self-start rounded-[10px] border-[1.5px] border-neutro-borde bg-white px-[18px] py-2.5 texto-destacado hover:bg-neutro-fondo focus-visible:outline-2 focus-visible:outline-marca-rojo"
+              className="self-start rounded-[0.625rem] border-[1.5px] border-neutro-borde bg-white px-[1.125rem] py-2.5 texto-destacado hover:bg-neutro-fondo focus-visible:outline-2 focus-visible:outline-marca-rojo"
             >
               Ver todas
             </Link>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Selector } from "@/components/ui/Selector";
 import { Chip } from "@/components/ui/Chip";
 import { Etiqueta } from "@/components/ui/Etiqueta";
 import { EstadoTabla, Tarjeta } from "@/components/ui/Tarjeta";
@@ -46,33 +47,26 @@ export function VistaIncidencias() {
           {filtros.map((f) => (
             <Chip key={f.clave} texto={f.texto} seleccionado={filtro.clave === f.clave} onClick={() => setFiltro(f)} />
           ))}
-          <label className="relative">
-            <span className="sr-only">Negocio</span>
-            <select
-              value={negocioId ?? ""}
-              onChange={(e) => setNegocioId(e.target.value ? Number(e.target.value) : undefined)}
-              className="field-sizing-content cursor-pointer appearance-none rounded-[10px] border-[1.5px] border-neutro-borde bg-white py-2.5 pr-8 pl-[18px] texto-destacado hover:bg-neutro-fondo focus-visible:outline-2 focus-visible:outline-marca-rojo"
-            >
-              <option value="">Negocio: Todos</option>
-              {negocios?.map((n) => (
-                <option key={n.id} value={n.id}>Negocio: {n.nombre}</option>
-              ))}
-            </select>
-            <span aria-hidden className="pointer-events-none absolute top-1/2 right-[18px] -translate-y-1/2 text-[10px]">▾</span>
-          </label>
+          <Selector
+            valor={negocioId === undefined ? "" : String(negocioId)}
+            onCambiar={(v) => setNegocioId(v ? Number(v) : undefined)}
+            opciones={[{ valor: "", texto: "Negocio: Todos" }, ...(negocios ?? []).map((n) => ({ valor: String(n.id), texto: `Negocio: ${n.nombre}` }))]}
+            etiquetaAccesible="Negocio"
+            className="min-h-11 rounded-[0.625rem] border-[1.5px] border-neutro-borde bg-white py-2.5 pr-3.5 pl-[1.125rem] texto-destacado hover:bg-neutro-fondo focus-visible:outline-2 focus-visible:outline-marca-rojo aria-expanded:border-marca-rojo"
+          />
         </div>
 
         <Tarjeta titulo={filtro.titulo}>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] border-collapse text-left">
+            <table className="w-full min-w-[51.25rem] border-collapse text-left">
               <thead>
                 <tr className="border-b border-neutro-borde texto-etiqueta text-neutro-texto-secundario">
                   <th className="py-2 pr-4 font-medium">Tipo</th>
-                  <th className="w-[200px] py-2 pr-4 font-medium">Negocio</th>
-                  <th className="w-[90px] py-2 pr-4 font-medium">Pedido</th>
-                  <th className="w-[120px] py-2 pr-4 font-medium">Origen</th>
-                  <th className="w-[130px] py-2 pr-4 font-medium">Fecha</th>
-                  <th className="w-[110px] py-2 font-medium">Estado</th>
+                  <th className="w-[12.5rem] py-2 pr-4 font-medium">Negocio</th>
+                  <th className="w-[5.625rem] py-2 pr-4 font-medium">Pedido</th>
+                  <th className="w-[7.5rem] py-2 pr-4 font-medium">Origen</th>
+                  <th className="w-[8.125rem] py-2 pr-4 font-medium">Fecha</th>
+                  <th className="w-[6.875rem] py-2 font-medium">Estado</th>
                 </tr>
               </thead>
               <tbody>

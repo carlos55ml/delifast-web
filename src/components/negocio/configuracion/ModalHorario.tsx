@@ -15,7 +15,7 @@ export function textoFranjas(franjas: FranjaHorario[]): string {
 }
 
 const MAX_FRANJAS_DIA = 3;
-const entrada = "h-10 w-[84px] text-center rounded-[10px] border border-neutro-borde bg-white px-2 texto-normal outline-none focus:border-2 focus:border-marca-rojo focus:px-[7px] aria-invalid:border-estado-error";
+const entrada = "h-10 w-[5.25rem] text-center rounded-[0.625rem] border border-neutro-borde bg-white px-2 texto-normal outline-none focus:border-2 focus:border-marca-rojo focus:px-[0.4375rem] aria-invalid:border-estado-error";
 /** Siempre 24 h (un input type="time" sale en 12 h según el idioma del sistema). */
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 

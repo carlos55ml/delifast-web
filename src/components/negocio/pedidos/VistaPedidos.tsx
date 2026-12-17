@@ -14,7 +14,7 @@ import { CabeceraNegocio } from "../CabeceraNegocio";
 import { useNegocio } from "../NegocioContexto";
 import { ModalAsignarRepartidor } from "./ModalAsignarRepartidor";
 import { ModalNuevoPedido } from "./ModalNuevoPedido";
-import { PanelDetallePedido } from "./PanelDetallePedido";
+import { VentanaDetallePedido } from "./VentanaDetallePedido";
 import { TarjetaPedido } from "./TarjetaPedido";
 
 const COLUMNAS: { estado: EstadoPedido; vacia: string }[] = [
@@ -98,14 +98,14 @@ export function VistaPedidos() {
       <main className="flex min-h-0 flex-1 flex-col gap-3 px-8 py-7">
         <p aria-live="assertive" className="sr-only">{anuncio}</p>
         {errorAccion && (
-          <p role="alert" className="rounded-[10px] bg-marca-rojo-claro px-4 py-2.5 texto-pequeno text-estado-error">
+          <p role="alert" className="rounded-[0.625rem] bg-marca-rojo-claro px-4 py-2.5 texto-pequeno text-estado-error">
             {errorAccion}
           </p>
         )}
         {error && !pedidos ? (
           <EstadoTabla error onReintentar={recargar}>No se han podido cargar los pedidos. {error.message}</EstadoTabla>
         ) : (
-          <div className="grid min-h-[480px] flex-1 auto-cols-[minmax(240px,1fr)] grid-flow-col gap-4 overflow-x-auto pb-2 [grid-template-rows:minmax(0,1fr)]" aria-busy={cargando && !pedidos}>
+          <div className="grid min-h-[30rem] flex-1 auto-cols-[minmax(240px,1fr)] grid-flow-col gap-4 overflow-x-auto pb-2 [grid-template-rows:minmax(0,1fr)]" aria-busy={cargando && !pedidos}>
             {COLUMNAS.map(({ estado, vacia }) => {
               // Por orden de llegada: el más antiguo arriba (el primero que llega, el primero que se atiende).
               const columna = (pedidos ?? []).filter((p) => p.estado === estado).sort(porLlegada);
@@ -148,7 +148,7 @@ export function VistaPedidos() {
         )}
       </main>
 
-      <PanelDetallePedido
+      <VentanaDetallePedido
         pedido={pedidoAbierto}
         onCerrar={() => setAbierto(undefined)}
         ocupado={ocupado === abierto}

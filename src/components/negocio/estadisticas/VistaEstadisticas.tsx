@@ -76,11 +76,11 @@ export function VistaEstadisticas() {
             </div>
 
             <div className="flex flex-1 flex-col gap-6 lg:flex-row">
-              <section aria-labelledby="titulo-grafica" className={`${tarjeta} min-h-[340px] min-w-0 flex-1 gap-4`}>
+              <section aria-labelledby="titulo-grafica" className={`${tarjeta} min-h-[21.25rem] min-w-0 flex-1 gap-4`}>
                 <h2 id="titulo-grafica" className="texto-subtitulo">{config.grafica}</h2>
                 <Grafica serie={e.serie} periodo={periodo} />
               </section>
-              <section aria-labelledby="titulo-mas-vendidos" className={`${tarjeta} gap-3.5 lg:w-[380px] lg:shrink-0`}>
+              <section aria-labelledby="titulo-mas-vendidos" className={`${tarjeta} gap-3.5 lg:w-[23.75rem] lg:shrink-0`}>
                 <h2 id="titulo-mas-vendidos" className="texto-subtitulo">Productos más vendidos</h2>
                 {e.masVendidos.length === 0 && <p className="texto-normal text-neutro-texto-secundario">Aún no hay ventas en este periodo.</p>}
                 <ol className="flex flex-col gap-3.5">
@@ -110,7 +110,7 @@ function Grafica({ serie, periodo }: { serie: EstadisticasNegocio["serie"]; peri
   const maximo = Math.max(...serie.map((s) => s.pedidos));
   const total = serie.reduce((s, x) => s + x.pedidos, 0);
   return (
-    <figure className="min-h-[260px] flex-1" aria-label={`Gráfica de barras: ${serie.map((s) => `${s.etiqueta} ${s.pedidos}`).join(", ")}`}>
+    <figure className="min-h-[16.25rem] flex-1" aria-label={`Gráfica de barras: ${serie.map((s) => `${s.etiqueta} ${s.pedidos}`).join(", ")}`}>
       {total === 0 ? (
         <p className="texto-normal text-neutro-texto-secundario">No hay pedidos en este periodo.</p>
       ) : (

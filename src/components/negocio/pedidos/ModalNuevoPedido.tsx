@@ -14,7 +14,7 @@ import { euros } from "@/lib/formato";
 import { useConsulta } from "@/lib/useConsulta";
 import { useNegocio } from "../NegocioContexto";
 
-type Campo = "nombreCliente" | "telefono" | "calle" | "codigoPostal";
+type Campo = "nombreCliente" | "telefono" | "calle";
 type Errores = Partial<Record<Campo | "lineas", string>>;
 
 /**
@@ -77,7 +77,6 @@ function Formulario({ onCerrar, onCreado }: { onCerrar: () => void; onCreado: (p
       nombreCliente: texto("nombreCliente"),
       telefono: texto("telefono"),
       calle: texto("calle"),
-      codigoPostal: texto("codigoPostal"),
       metodoPago: pago,
       nota: nota.trim() || null,
       lineas: elegidos.map((p) => ({ productoId: p.id, cantidad: cantidades.get(p.id)! })),
@@ -87,7 +86,6 @@ function Formulario({ onCerrar, onCreado }: { onCerrar: () => void; onCreado: (p
     if (!cuerpo.nombreCliente) nuevos.nombreCliente = "Escribe el nombre del cliente";
     if (!/^[0-9+ ]{9,20}$/.test(cuerpo.telefono)) nuevos.telefono = "Escribe un teléfono de al menos 9 cifras";
     if (!cuerpo.calle) nuevos.calle = "Escribe la calle y el número";
-    if (!/^\d{5}$/.test(cuerpo.codigoPostal)) nuevos.codigoPostal = "5 dígitos";
     if (cuerpo.lineas.length === 0) nuevos.lineas = "Añade al menos un producto";
     setErrores(nuevos);
     setErrorGeneral(undefined);
@@ -124,9 +122,8 @@ function Formulario({ onCerrar, onCreado }: { onCerrar: () => void; onCreado: (p
           <CampoTexto etiqueta="Teléfono" name="telefono" type="tel" placeholder="611 222 333" maxLength={20} autoComplete="off" error={errores.telefono} />
         </div>
         <div className="flex gap-4">
-          <CampoTexto etiqueta="Calle y número" name="calle" placeholder="C/ San Pedro 14, 1º A" maxLength={200} autoComplete="off" error={errores.calle} className="flex-[2]" />
-          <CampoTexto etiqueta="Código postal" name="codigoPostal" inputMode="numeric" placeholder="41640" maxLength={5} autoComplete="off" error={errores.codigoPostal} />
-          <CampoTexto etiqueta="Localidad" value={negocio?.localidad.nombre ?? ""} disabled readOnly />
+          {/* El código postal y la localidad se asumen: el negocio solo reparte en su localidad. */}
+          <CampoTexto etiqueta="Calle y número" name="calle" placeholder="C/ San Pedro 14, 1º A" maxLength={200} autoComplete="off" error={errores.calle} />
         </div>
         {negocio && <AvisoZona negocio={negocio} />}
 
@@ -148,7 +145,7 @@ function Formulario({ onCerrar, onCreado }: { onCerrar: () => void; onCreado: (p
                 <Chip key={c.id} texto={c.nombre} seleccionado={categoria === c.id} onClick={() => setCategoria(c.id)} />
               ))}
             </div>
-            <ul className="flex max-h-[264px] flex-col overflow-y-auto">
+            <ul className="flex max-h-[16.5rem] flex-col overflow-y-auto">
               {visibles.flatMap((c) => c.productos).map((p) => (
                 <FilaProducto key={p.id} producto={p} cantidad={cantidades.get(p.id) ?? 0} onCambiar={(n) => cambiarCantidad(p.id, n)} />
               ))}
@@ -172,7 +169,7 @@ function Formulario({ onCerrar, onCreado }: { onCerrar: () => void; onCreado: (p
             onChange={(e) => setNota(e.target.value)}
             maxLength={500}
             placeholder="Sin cebolla en un menú"
-            className="h-[52px] w-full rounded-xl border border-neutro-borde bg-white px-4 texto-normal outline-none placeholder:text-neutro-texto-secundario focus:border-2 focus:border-marca-rojo focus:px-[15px]"
+            className="h-[3.25rem] w-full rounded-xl border border-neutro-borde bg-white px-4 texto-normal outline-none placeholder:text-neutro-texto-secundario focus:border-2 focus:border-marca-rojo focus:px-[0.9375rem]"
           />
         </label>
 
@@ -191,7 +188,7 @@ function Formulario({ onCerrar, onCreado }: { onCerrar: () => void; onCreado: (p
         {elegidos.length > 0 && faltaParaMinimo > 0 && (
           <p className="texto-pequeno text-estado-aviso-texto">Faltan {euros(faltaParaMinimo)} para el pedido mínimo ({euros(negocio!.pedidoMinimo)}).</p>
         )}
-        {errorGeneral && <p role="alert" className="rounded-[10px] bg-marca-rojo-claro px-3 py-2 texto-pequeno text-estado-error">{errorGeneral}</p>}
+        {errorGeneral && <p role="alert" className="rounded-[0.625rem] bg-marca-rojo-claro px-3 py-2 texto-pequeno text-estado-error">{errorGeneral}</p>}
         <Boton type="submit" disabled={enviando || !negocio?.abierto} className="w-full">{enviando ? "Creando…" : "Crear pedido"}</Boton>
         <Boton tipo="fantasma" className="w-full" onClick={onCerrar}>Cancelar</Boton>
       </aside>
@@ -227,7 +224,7 @@ function FilaProducto({ producto: p, cantidad, onCambiar }: { producto: Producto
       <div className="flex shrink-0 items-center gap-4">
         <p className="texto-destacado">{euros(p.precio)}</p>
         {!p.disponible ? (
-          <span className="w-[80px] text-center texto-etiqueta text-neutro-texto-secundario">Agotado</span>
+          <span className="w-[5rem] text-center texto-etiqueta text-neutro-texto-secundario">Agotado</span>
         ) : cantidad > 0 ? (
           <SelectorCantidad cantidad={cantidad} onCambiar={onCambiar} nombre={p.nombre} />
         ) : (
@@ -247,7 +244,7 @@ function OpcionPago({ metodo, texto, elegido, onElegir }: { metodo: MetodoPago; 
       role="radio"
       aria-checked={activo}
       onClick={() => onElegir(metodo)}
-      className={`flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[10px] texto-destacado focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-rojo ${
+      className={`flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[0.625rem] texto-destacado focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-rojo ${
         activo ? "border-2 border-marca-rojo bg-marca-rojo-claro text-marca-rojo" : "border border-neutro-borde bg-white"
       }`}
     >

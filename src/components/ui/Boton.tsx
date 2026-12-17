@@ -10,8 +10,8 @@ type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
 export function Boton({ tipo = "primario", tamano = "web", className = "", type = "button", ...props }: Props) {
   const base =
     tamano === "grande"
-      ? "h-[52px] w-full rounded-[14px] px-6 font-display text-base leading-6 font-semibold"
-      : "rounded-[10px] px-[18px] py-2.5 texto-destacado";
+      ? "h-[3.25rem] w-full rounded-[0.875rem] px-6 font-display text-base leading-6 font-semibold"
+      : "rounded-[0.625rem] px-[1.125rem] py-2.5 texto-destacado";
   const estilo = {
     primario: "degradado-marca text-white hover:brightness-105",
     secundario: "border-[1.5px] border-marca-rojo bg-white text-marca-rojo hover:bg-marca-rojo-claro",

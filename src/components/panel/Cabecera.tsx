@@ -12,7 +12,7 @@ export function Cabecera({ titulo, subtitulo, acciones }: { titulo: string; subt
     <header className="flex h-20 shrink-0 items-center justify-between gap-6 border-b border-neutro-borde bg-white px-8">
       <div className="flex min-w-0 flex-col gap-0.5">
         <h1 className="truncate texto-titulo-l">{titulo}</h1>
-        <p className="min-h-[18px] texto-pequeno text-neutro-texto-secundario">{subtitulo}</p>
+        <p className="min-h-[1.125rem] texto-pequeno text-neutro-texto-secundario">{subtitulo}</p>
       </div>
       <div className="flex shrink-0 items-center gap-5">
         {acciones}

@@ -7,6 +7,7 @@ import { useNegocio } from "./NegocioContexto";
 /** En la v1 todas las personas del negocio ven todas las secciones (Figma, "Barra lateral/Negocio"). */
 const secciones: Seccion[] = [
   { href: "/negocio", texto: "Pedidos", icono: "pedidos" },
+  { href: "/negocio/historico", texto: "Histórico", icono: "historico" },
   { href: "/negocio/carta", texto: "Carta", icono: "carta" },
   { href: "/negocio/incidencias", texto: "Incidencias", icono: "incidencias" },
   { href: "/negocio/estadisticas", texto: "Estadísticas", icono: "estadisticas" },

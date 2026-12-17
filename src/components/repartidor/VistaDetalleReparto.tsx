@@ -81,14 +81,14 @@ export function VistaDetalleReparto() {
           <p className="flex items-center gap-2.5 texto-destacado"><Icono nombre="perfil" />{p.cliente.nombre}</p>
           <p className="flex items-center gap-2.5 texto-normal"><Icono nombre="telefono" />{p.telefonoContacto}</p>
           <p className="flex items-center gap-2.5 texto-normal"><Icono nombre="ubicacion" />{p.direccionEntrega}</p>
-          {p.nota && <p className="flex items-center gap-2.5 rounded-[10px] bg-estado-nota-fondo px-3 py-2 texto-pequeno"><Icono nombre="nota" />Nota: {p.nota}</p>}
+          {p.nota && <p className="flex items-center gap-2.5 rounded-[0.625rem] bg-estado-nota-fondo px-3 py-2 texto-pequeno"><Icono nombre="nota" />Nota: {p.nota}</p>}
         </section>
 
         <div className="flex gap-3">
-          <a href={`tel:${p.telefonoContacto.replace(/\s/g, "")}`} className="flex flex-1 items-center justify-center rounded-[10px] border-[1.5px] border-neutro-borde bg-white px-[18px] py-2.5 texto-destacado focus-visible:outline-2 focus-visible:outline-marca-rojo">
+          <a href={`tel:${p.telefonoContacto.replace(/\s/g, "")}`} className="flex flex-1 items-center justify-center rounded-[0.625rem] border-[1.5px] border-neutro-borde bg-white px-[1.125rem] py-2.5 texto-destacado focus-visible:outline-2 focus-visible:outline-marca-rojo">
             Llamar
           </a>
-          <a href={enlaceRuta(r)} target="_blank" rel="noopener noreferrer" className="flex flex-1 items-center justify-center rounded-[10px] border-[1.5px] border-marca-rojo bg-white px-[18px] py-2.5 texto-destacado text-marca-rojo focus-visible:outline-2 focus-visible:outline-marca-rojo">
+          <a href={enlaceRuta(r)} target="_blank" rel="noopener noreferrer" className="flex flex-1 items-center justify-center rounded-[0.625rem] border-[1.5px] border-marca-rojo bg-white px-[1.125rem] py-2.5 texto-destacado text-marca-rojo focus-visible:outline-2 focus-visible:outline-marca-rojo">
             Abrir ruta
           </a>
         </div>

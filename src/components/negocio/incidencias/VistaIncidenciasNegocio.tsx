@@ -45,7 +45,7 @@ export function VistaIncidenciasNegocio() {
           <EstadoTabla error onReintentar={recargar}>No se han podido cargar las incidencias. {error.message}</EstadoTabla>
         ) : (
           <>
-            <section aria-label="Lista de incidencias" className={`${tarjeta} gap-3 lg:w-[400px] lg:shrink-0`}>
+            <section aria-label="Lista de incidencias" className={`${tarjeta} gap-3 lg:w-[25rem] lg:shrink-0`}>
               <div role="group" aria-label="Filtrar por estado" className="flex flex-wrap gap-2 pb-1">
                 {FILTROS.map((f, i) => (
                   <Chip key={f.texto} texto={f.texto} seleccionado={filtro === i} onClick={() => setFiltro(i)} />
@@ -159,7 +159,7 @@ function Detalle({ incidencia: inc, onActualizada }: { incidencia: IncidenciaNeg
             value={respuesta}
             onChange={(e) => setRespuesta(e.target.value)}
             placeholder="Escribe la respuesta que verá el cliente"
-            className="w-full resize-none rounded-xl border border-neutro-borde px-4 py-3 texto-normal outline-none placeholder:text-neutro-texto-secundario focus:border-2 focus:border-marca-rojo focus:px-[15px] focus:py-[11px]"
+            className="w-full resize-none rounded-xl border border-neutro-borde px-4 py-3 texto-normal outline-none placeholder:text-neutro-texto-secundario focus:border-2 focus:border-marca-rojo focus:px-[0.9375rem] focus:py-[0.6875rem]"
           />
           {inc.estado === "RESPONDIDA" && <p className="texto-pequeno text-neutro-texto-secundario">Ya respondida. Si la cambias, el cliente verá la nueva.</p>}
         </div>

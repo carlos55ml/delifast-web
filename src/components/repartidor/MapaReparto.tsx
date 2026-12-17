@@ -33,10 +33,10 @@ export function MapaReparto({ latitud, longitud, direccion }: { latitud?: number
 
   if (!hayPosicion) {
     return (
-      <div className="flex h-[150px] items-center justify-center rounded-2xl bg-[#e5ede3] px-4 text-center texto-pequeno text-neutro-texto-secundario">
+      <div className="flex h-[9.375rem] items-center justify-center rounded-2xl bg-[#e5ede3] px-4 text-center texto-pequeno text-neutro-texto-secundario">
         Sin ubicación en el mapa. Usa «Abrir ruta» para buscar la dirección.
       </div>
     );
   }
-  return <div ref={contenedor} role="img" aria-label={`Mapa con la dirección de entrega: ${direccion}`} className="z-0 h-[150px] overflow-hidden rounded-2xl bg-[#e5ede3]" />;
+  return <div ref={contenedor} role="img" aria-label={`Mapa con la dirección de entrega: ${direccion}`} className="z-0 h-[9.375rem] overflow-hidden rounded-2xl bg-[#e5ede3]" />;
 }

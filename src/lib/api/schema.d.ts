@@ -144,6 +144,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/pedidos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Histórico global de pedidos con filtros y paginación
+         * @description Pedidos de todos los negocios, de cualquier estado, filtrados y paginados. Además de los
+         *     filtros del histórico del negocio admite `negocioId` y `localidadId`. `resumen` trae las
+         *     cifras de todos los pedidos del filtro. El detalle es `GET /admin/pedidos/{id}`.
+         */
+        get: operations["listarPedidosAdmin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/pedidos/exportar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exportar el histórico global a CSV o xlsx
+         * @description Mismos filtros y orden que `GET /admin/pedidos`, sin paginar (máximo 10 000 pedidos, si no
+         *     422). El fichero añade las columnas Negocio y Localidad.
+         */
+        get: operations["exportarPedidosAdmin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/pedidos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PedidoId"];
+            };
+            cookie?: never;
+        };
+        /** Detalle de cualquier pedido con su negocio, cambios de estado e incidencias */
+        get: operations["obtenerPedidoAdmin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/negocio": {
         parameters: {
             query?: never;
@@ -665,6 +727,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/negocio/historico": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Histórico de pedidos del negocio con filtros y paginación
+         * @description Todos los pedidos del negocio del token, de cualquier estado, filtrados y paginados.
+         *     `resumen` trae las cifras de todos los pedidos del filtro (no solo de la página).
+         *     El detalle de un pedido se pide con `GET /negocio/historico/{id}`.
+         */
+        get: operations["listarHistoricoNegocio"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/negocio/historico/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PedidoId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Detalle de un pedido del histórico con cambios de estado e incidencias
+         * @description Solo lectura. Un pedido de otro negocio responde 404.
+         */
+        get: operations["obtenerPedidoHistoricoNegocio"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/negocio/historico/exportar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exportar el histórico del negocio a CSV o xlsx
+         * @description Mismos filtros y orden que `GET /negocio/historico`, sin paginar: descarga todos los
+         *     pedidos del filtro (máximo 10 000; si hay más responde 422 y hay que acotar las fechas).
+         *     Ver `Exportacion` para el formato de los ficheros.
+         */
+        get: operations["exportarHistoricoNegocio"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/repartidor/perfil": {
         parameters: {
             query?: never;
@@ -946,8 +1074,11 @@ export interface components {
              * @example 1º B
              */
             calle: string;
-            /** @example 41640 */
-            codigoPostal: string;
+            /**
+             * @description Opcional; la web no lo pide (se asume el de la localidad del negocio). Sin él, la dirección queda "calle, Localidad".
+             * @example 41640
+             */
+            codigoPostal?: string | null;
             indicaciones?: string | null;
             metodoPago: components["schemas"]["MetodoPago"];
             nota?: string | null;
@@ -1257,6 +1388,143 @@ export interface components {
             reparto?: components["schemas"]["RepartoPedido"] | null;
             /** @description Cambios de estado, del más antiguo al más reciente (RF-16). */
             historial: components["schemas"]["CambioEstado"][];
+        };
+        /**
+         * @description Orden del histórico. A igualdad, los más recientes primero. Por defecto FECHA_DESC.
+         * @default FECHA_DESC
+         * @enum {string}
+         */
+        OrdenHistorico: "FECHA_DESC" | "FECHA_ASC" | "TOTAL_DESC" | "TOTAL_ASC";
+        /** @enum {string} */
+        FormatoExportacion: "CSV" | "XLSX";
+        /**
+         * @description PEDIDO, una fila por pedido; PRODUCTO, una fila por producto (línea) de cada pedido.
+         * @default PEDIDO
+         * @enum {string}
+         */
+        ModoExportacion: "PEDIDO" | "PRODUCTO";
+        /** @description Fila del histórico (tabla). El detalle completo se pide aparte. */
+        PedidoHistorico: {
+            /** Format: int64 */
+            id: number;
+            /** @example DF-001043 */
+            codigo: string;
+            /** Format: date-time */
+            fechaCreacion: string;
+            estado: components["schemas"]["EstadoPedido"];
+            origen: components["schemas"]["OrigenPedido"];
+            negocio: {
+                /** Format: int64 */
+                id: number;
+                /** @example Heladería La Sirena */
+                nombre: string;
+                /** @example Osuna */
+                localidad: string;
+            };
+            /**
+             * @description Nombre del cliente, o el que dio por teléfono si el origen es NEGOCIO.
+             * @example Antonio Pérez
+             */
+            cliente: string;
+            /** @example 612 345 678 */
+            telefonoContacto: string;
+            metodoPago: components["schemas"]["MetodoPago"];
+            /**
+             * @description Suma de las cantidades de las líneas.
+             * @example 3
+             */
+            unidades: number;
+            /** @example 12.5 */
+            total: number;
+            /**
+             * @description Nombre del repartidor
+             * @example Marta Díaz
+             */
+            repartidor?: string | null;
+            /** Format: date-time */
+            fechaEntrega?: string | null;
+        };
+        /**
+         * @description Cifras de todos los pedidos que cumplen el filtro, no solo de la página (indicadores de
+         *     encima de la tabla). Como en las estadísticas (RF-22), `facturado` suma el total de los
+         *     ENTREGADO y `ticketMedio` = facturado / entregados (nulo si no hay entregas).
+         */
+        ResumenHistorico: {
+            /**
+             * Format: int64
+             * @example 45
+             */
+            pedidos: number;
+            /**
+             * Format: int64
+             * @description Origen APP.
+             * @example 40
+             */
+            pedidosApp: number;
+            /**
+             * Format: int64
+             * @description Origen NEGOCIO (teléfono o mostrador).
+             * @example 5
+             */
+            pedidosNegocio: number;
+            /**
+             * Format: int64
+             * @example 38
+             */
+            entregados: number;
+            /** @example 812.3 */
+            facturado: number;
+            /** @example 21.38 */
+            ticketMedio?: number | null;
+            /**
+             * Format: int64
+             * @example 3
+             */
+            canceladosRechazados: number;
+        };
+        PaginaPedidos: {
+            contenido: components["schemas"]["PedidoHistorico"][];
+            /** @description Empieza en 0. */
+            pagina: number;
+            tamano: number;
+            /** Format: int64 */
+            totalElementos: number;
+            totalPaginas: number;
+            resumen: components["schemas"]["ResumenHistorico"];
+        };
+        /**
+         * @description Detalle de solo lectura de un pedido del histórico, igual para el negocio y la
+         *     administración: el pedido (líneas, totales, pago, reparto y `historial` de cambios de
+         *     estado con hora y autor), su negocio y sus incidencias.
+         */
+        PedidoHistoricoDetalle: {
+            negocio: {
+                /** Format: int64 */
+                id: number;
+                /** @example Heladería La Sirena */
+                nombre: string;
+                /** @example Osuna */
+                localidad: string;
+                /** @example 955 000 000 */
+                telefono: string;
+            };
+            pedido: components["schemas"]["PedidoNegocio"];
+            /** @description De la más antigua a la más reciente. */
+            incidencias: {
+                /** Format: int64 */
+                id: number;
+                tipo: components["schemas"]["TipoIncidencia"];
+                estado: components["schemas"]["EstadoIncidencia"];
+                origen: components["schemas"]["OrigenIncidencia"];
+                descripcion: string;
+                respuesta?: string | null;
+                /** @description Nombre de quien la comunicó. */
+                autor?: string | null;
+                /** Format: date-time */
+                fechaCreacion: string;
+                /** Format: date-time */
+                fechaResolucion?: string | null;
+            }[];
         };
         RepartidorNegocio: {
             /** Format: uuid */
@@ -1605,6 +1873,40 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problema"];
             };
         };
+        /**
+         * @description Fichero para descargar, con `Content-Disposition: attachment` y el nombre
+         *     `pedidos-<negocio>-<fecha>[-productos].csv|xlsx` (`pedidos-delifast-...` en la administración).
+         *     Columnas (Negocio y Localidad solo en la administración):
+         *     - Modo PEDIDO: Código, Fecha, [Negocio, Localidad], Origen, Estado, Cliente, Teléfono,
+         *       Dirección, Método de pago, Productos ("2 x Pizza, 1 x Cola"), Unidades, Subtotal,
+         *       Gastos de envío, Total, Repartidor, Entregado, Creado por, Motivo de rechazo, Nota.
+         *     - Modo PRODUCTO: Código, Fecha, [Negocio, Localidad], Origen, Estado, Cliente,
+         *       Método de pago, Repartidor, Producto, Precio unitario, Cantidad, Importe.
+         *     - **CSV** para Excel en español: UTF-8 con BOM, separador `;`, decimales con coma
+         *       y fechas `dd/MM/yyyy HH:mm` (Europe/Madrid). Los textos que empiezan por `=`, `@`, `+` o `-`
+         *       (salvo teléfonos) llevan un apóstrofo delante para que Excel no los ejecute como fórmula.
+         *     - **xlsx**: hoja "Pedidos" con cabecera fija y autofiltro; fechas e importes son valores
+         *       de verdad (se pueden ordenar y sumar).
+         */
+        Exportacion: {
+            headers: {
+                "Content-Disposition"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "text/csv": string;
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+            };
+        };
+        /** @description El filtro tiene más de 10 000 pedidos; hay que acotar las fechas o los filtros. */
+        ExportacionGrande: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problema"];
+            };
+        };
     };
     parameters: {
         DireccionId: number;
@@ -1616,6 +1918,37 @@ export interface components {
         IncidenciaId: number;
         /** @description Id de la cuenta (el de `auth.users` y `perfiles`). */
         UsuarioId: string;
+        /** @description Primer día (Europe/Madrid, incluido) de la fecha de creación del pedido. */
+        FiltroDesde: string;
+        /** @description Último día (Europe/Madrid, incluido). No puede ser anterior a `desde` (400). */
+        FiltroHasta: string;
+        /** @description Uno o varios estados (`?estado=ENTREGADO&estado=RECHAZADO`). Sin él, todos. */
+        FiltroEstado: components["schemas"]["EstadoPedido"][];
+        /** @description APP (los hizo un cliente) o NEGOCIO (por teléfono o en mostrador, RF-32). */
+        FiltroOrigen: components["schemas"]["OrigenPedido"];
+        FiltroMetodoPago: components["schemas"]["MetodoPago"];
+        /** @description Pedidos que llevó (o lleva) ese repartidor. */
+        FiltroRepartidor: string;
+        /**
+         * @description Busca, sin distinguir mayúsculas, en el código del pedido (`DF-001043`), el nombre del
+         *     cliente (o el que dio por teléfono) y el teléfono de contacto.
+         */
+        FiltroTexto: string;
+        /**
+         * @description true = quita los pedidos CANCELADO y RECHAZADO (lista, resumen y exportación). Esos pedidos
+         *     nunca suman a `facturado` ni a `ticketMedio`, con o sin este filtro.
+         */
+        FiltroSoloAceptados: boolean;
+        FiltroNegocio: number;
+        /** @description Pedidos de los negocios de esa localidad. */
+        FiltroLocalidad: number;
+        /** @description Número de página, empezando en 0. */
+        Pagina: number;
+        /** @description Pedidos por página. */
+        Tamano: number;
+        Orden: components["schemas"]["OrdenHistorico"];
+        Formato: components["schemas"]["FormatoExportacion"];
+        Modo: components["schemas"]["ModoExportacion"];
     };
     requestBodies: never;
     headers: never;
@@ -1837,6 +2170,128 @@ export interface operations {
             };
             401: components["responses"]["NoAutenticado"];
             403: components["responses"]["Prohibido"];
+        };
+    };
+    listarPedidosAdmin: {
+        parameters: {
+            query?: {
+                negocioId?: components["parameters"]["FiltroNegocio"];
+                /** @description Pedidos de los negocios de esa localidad. */
+                localidadId?: components["parameters"]["FiltroLocalidad"];
+                /** @description Primer día (Europe/Madrid, incluido) de la fecha de creación del pedido. */
+                desde?: components["parameters"]["FiltroDesde"];
+                /** @description Último día (Europe/Madrid, incluido). No puede ser anterior a `desde` (400). */
+                hasta?: components["parameters"]["FiltroHasta"];
+                /** @description Uno o varios estados (`?estado=ENTREGADO&estado=RECHAZADO`). Sin él, todos. */
+                estado?: components["parameters"]["FiltroEstado"];
+                /** @description APP (los hizo un cliente) o NEGOCIO (por teléfono o en mostrador, RF-32). */
+                origen?: components["parameters"]["FiltroOrigen"];
+                metodoPago?: components["parameters"]["FiltroMetodoPago"];
+                /** @description Pedidos que llevó (o lleva) ese repartidor. */
+                repartidorId?: components["parameters"]["FiltroRepartidor"];
+                /**
+                 * @description Busca, sin distinguir mayúsculas, en el código del pedido (`DF-001043`), el nombre del
+                 *     cliente (o el que dio por teléfono) y el teléfono de contacto.
+                 */
+                texto?: components["parameters"]["FiltroTexto"];
+                /**
+                 * @description true = quita los pedidos CANCELADO y RECHAZADO (lista, resumen y exportación). Esos pedidos
+                 *     nunca suman a `facturado` ni a `ticketMedio`, con o sin este filtro.
+                 */
+                soloAceptados?: components["parameters"]["FiltroSoloAceptados"];
+                /** @description Número de página, empezando en 0. */
+                pagina?: components["parameters"]["Pagina"];
+                /** @description Pedidos por página. */
+                tamano?: components["parameters"]["Tamano"];
+                orden?: components["parameters"]["Orden"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Página del histórico */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaPedidos"];
+                };
+            };
+            400: components["responses"]["Validacion"];
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+        };
+    };
+    exportarPedidosAdmin: {
+        parameters: {
+            query: {
+                formato: components["parameters"]["Formato"];
+                modo?: components["parameters"]["Modo"];
+                negocioId?: components["parameters"]["FiltroNegocio"];
+                /** @description Pedidos de los negocios de esa localidad. */
+                localidadId?: components["parameters"]["FiltroLocalidad"];
+                /** @description Primer día (Europe/Madrid, incluido) de la fecha de creación del pedido. */
+                desde?: components["parameters"]["FiltroDesde"];
+                /** @description Último día (Europe/Madrid, incluido). No puede ser anterior a `desde` (400). */
+                hasta?: components["parameters"]["FiltroHasta"];
+                /** @description Uno o varios estados (`?estado=ENTREGADO&estado=RECHAZADO`). Sin él, todos. */
+                estado?: components["parameters"]["FiltroEstado"];
+                /** @description APP (los hizo un cliente) o NEGOCIO (por teléfono o en mostrador, RF-32). */
+                origen?: components["parameters"]["FiltroOrigen"];
+                metodoPago?: components["parameters"]["FiltroMetodoPago"];
+                /** @description Pedidos que llevó (o lleva) ese repartidor. */
+                repartidorId?: components["parameters"]["FiltroRepartidor"];
+                /**
+                 * @description Busca, sin distinguir mayúsculas, en el código del pedido (`DF-001043`), el nombre del
+                 *     cliente (o el que dio por teléfono) y el teléfono de contacto.
+                 */
+                texto?: components["parameters"]["FiltroTexto"];
+                /**
+                 * @description true = quita los pedidos CANCELADO y RECHAZADO (lista, resumen y exportación). Esos pedidos
+                 *     nunca suman a `facturado` ni a `ticketMedio`, con o sin este filtro.
+                 */
+                soloAceptados?: components["parameters"]["FiltroSoloAceptados"];
+                orden?: components["parameters"]["Orden"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Exportacion"];
+            400: components["responses"]["Validacion"];
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            422: components["responses"]["ExportacionGrande"];
+        };
+    };
+    obtenerPedidoAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PedidoId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pedido */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PedidoHistoricoDetalle"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            404: components["responses"]["NoEncontrado"];
         };
     };
     obtenerMiNegocio: {
@@ -2815,6 +3270,122 @@ export interface operations {
             403: components["responses"]["Prohibido"];
         };
     };
+    listarHistoricoNegocio: {
+        parameters: {
+            query?: {
+                /** @description Primer día (Europe/Madrid, incluido) de la fecha de creación del pedido. */
+                desde?: components["parameters"]["FiltroDesde"];
+                /** @description Último día (Europe/Madrid, incluido). No puede ser anterior a `desde` (400). */
+                hasta?: components["parameters"]["FiltroHasta"];
+                /** @description Uno o varios estados (`?estado=ENTREGADO&estado=RECHAZADO`). Sin él, todos. */
+                estado?: components["parameters"]["FiltroEstado"];
+                /** @description APP (los hizo un cliente) o NEGOCIO (por teléfono o en mostrador, RF-32). */
+                origen?: components["parameters"]["FiltroOrigen"];
+                metodoPago?: components["parameters"]["FiltroMetodoPago"];
+                /** @description Pedidos que llevó (o lleva) ese repartidor. */
+                repartidorId?: components["parameters"]["FiltroRepartidor"];
+                /**
+                 * @description Busca, sin distinguir mayúsculas, en el código del pedido (`DF-001043`), el nombre del
+                 *     cliente (o el que dio por teléfono) y el teléfono de contacto.
+                 */
+                texto?: components["parameters"]["FiltroTexto"];
+                /**
+                 * @description true = quita los pedidos CANCELADO y RECHAZADO (lista, resumen y exportación). Esos pedidos
+                 *     nunca suman a `facturado` ni a `ticketMedio`, con o sin este filtro.
+                 */
+                soloAceptados?: components["parameters"]["FiltroSoloAceptados"];
+                /** @description Número de página, empezando en 0. */
+                pagina?: components["parameters"]["Pagina"];
+                /** @description Pedidos por página. */
+                tamano?: components["parameters"]["Tamano"];
+                orden?: components["parameters"]["Orden"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Página del histórico */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaPedidos"];
+                };
+            };
+            400: components["responses"]["Validacion"];
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+        };
+    };
+    obtenerPedidoHistoricoNegocio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PedidoId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pedido */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PedidoHistoricoDetalle"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    exportarHistoricoNegocio: {
+        parameters: {
+            query: {
+                formato: components["parameters"]["Formato"];
+                modo?: components["parameters"]["Modo"];
+                /** @description Primer día (Europe/Madrid, incluido) de la fecha de creación del pedido. */
+                desde?: components["parameters"]["FiltroDesde"];
+                /** @description Último día (Europe/Madrid, incluido). No puede ser anterior a `desde` (400). */
+                hasta?: components["parameters"]["FiltroHasta"];
+                /** @description Uno o varios estados (`?estado=ENTREGADO&estado=RECHAZADO`). Sin él, todos. */
+                estado?: components["parameters"]["FiltroEstado"];
+                /** @description APP (los hizo un cliente) o NEGOCIO (por teléfono o en mostrador, RF-32). */
+                origen?: components["parameters"]["FiltroOrigen"];
+                metodoPago?: components["parameters"]["FiltroMetodoPago"];
+                /** @description Pedidos que llevó (o lleva) ese repartidor. */
+                repartidorId?: components["parameters"]["FiltroRepartidor"];
+                /**
+                 * @description Busca, sin distinguir mayúsculas, en el código del pedido (`DF-001043`), el nombre del
+                 *     cliente (o el que dio por teléfono) y el teléfono de contacto.
+                 */
+                texto?: components["parameters"]["FiltroTexto"];
+                /**
+                 * @description true = quita los pedidos CANCELADO y RECHAZADO (lista, resumen y exportación). Esos pedidos
+                 *     nunca suman a `facturado` ni a `ticketMedio`, con o sin este filtro.
+                 */
+                soloAceptados?: components["parameters"]["FiltroSoloAceptados"];
+                orden?: components["parameters"]["Orden"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Exportacion"];
+            400: components["responses"]["Validacion"];
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            422: components["responses"]["ExportacionGrande"];
+        };
+    };
     obtenerPerfilRepartidor: {
         parameters: {
             query?: never;
@@ -2877,7 +3448,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Repartos, del más reciente al más antiguo */
+            /** @description Repartos por orden de llegada del pedido, del más antiguo al más reciente */
             200: {
                 headers: {
                     [name: string]: unknown;
