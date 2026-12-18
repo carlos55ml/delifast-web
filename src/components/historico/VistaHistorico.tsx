@@ -25,7 +25,11 @@ const ESTADOS = Object.entries(TEXTO_ESTADO_PEDIDO) as [keyof typeof TEXTO_ESTAD
  * N11 (negocio, `GET /negocio/historico`) y A05 (administración, `GET /admin/pedidos`): el admin
  * añade la columna y el filtro Negocio y el filtro Localidad, y no muestra la columna Repartidor.
  */
-export function VistaHistorico({ ambito }: { ambito: Ambito }) {
+export function VistaHistorico({ ambito, negocioInicial = "" }: {
+  ambito: Ambito;
+  /** Admin: negocio ya filtrado al llegar (clic en un negocio del Resumen, `?negocio=`). */
+  negocioInicial?: string;
+}) {
   const hoy = useFechaDeHoy();
   const [filtros, setFiltros] = useState<Filtros>();
   const [pagina, setPagina] = useState(0);
@@ -36,7 +40,7 @@ export function VistaHistorico({ ambito }: { ambito: Ambito }) {
 
   // Las fechas por defecto dependen de hoy, que solo se conoce en el navegador.
   // eslint-disable-next-line react-hooks/set-state-in-effect -- inicialización tras conocer la fecha
-  useEffect(() => { if (hoy && !filtros) setFiltros(filtrosIniciales(hoy)); }, [hoy, filtros]);
+  useEffect(() => { if (hoy && !filtros) setFiltros({ ...filtrosIniciales(hoy), negocioId: negocioInicial }); }, [hoy, filtros, negocioInicial]);
 
   // El texto se busca con algo de retraso para no lanzar una consulta por tecla.
   const textoEscrito = filtros?.texto ?? "";
@@ -147,7 +151,9 @@ export function VistaHistorico({ ambito }: { ambito: Ambito }) {
         <div className="flex shrink-0 gap-4">
           <TarjetaKpi etiqueta="Pedidos" valor={resumen ? resumen.pedidos.toLocaleString("es-ES") : "—"} tono="neutro"
             detalle={resumen ? `${resumen.pedidosApp.toLocaleString("es-ES")} desde la app · ${resumen.pedidosNegocio.toLocaleString("es-ES")} por teléfono` : "…"} />
-          <TarjetaKpi etiqueta="Facturado" valor={resumen ? euros(resumen.facturado) : "—"} tono="neutro" detalle="Solo pedidos entregados" />
+          <TarjetaKpi etiqueta="Facturado" valor={resumen ? euros(resumen.facturado) : "—"} tono="neutro"
+            titulo="Total de los pedidos entregados, y lo cobrado en efectivo y con tarjeta"
+            detalle={resumen ? `Efectivo ${euros(resumen.facturadoEfectivo)} · Tarjeta ${euros(resumen.facturadoTarjeta)}` : "Solo pedidos entregados"} />
           <TarjetaKpi etiqueta="Ticket medio" valor={resumen?.ticketMedio != null ? euros(resumen.ticketMedio) : "—"} tono="neutro"
             detalle={resumen ? `Entre ${plural(resumen.entregados, "pedido entregado", "pedidos entregados")}` : "…"} />
           <TarjetaKpi etiqueta="Cancelados y rechazados" valor={resumen ? resumen.canceladosRechazados.toLocaleString("es-ES") : "—"}

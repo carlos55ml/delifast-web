@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: DeliFast API
-  version: 0.10.1
+  version: 0.11.0
   description: |
     Contrato REST de la API de DeliFast (Spring Boot). Es la fuente de verdad compartida
     entre `DeliFast_Web` (que genera sus tipos con `npm run api:types`) y `DeliFast_Backend`
@@ -167,6 +167,8 @@ paths:
         En una transacción: crea el negocio y la cuenta del dueño en Supabase Auth con la
         Admin API (`inviteUserByEmail`, con `app_metadata` = `{rol: NEGOCIO, negocio_id, es_dueno: true}`).
         El dueño recibe un email para crear su contraseña. Si falla la invitación, no se crea el negocio.
+        La localidad va como texto (`localidad` + `provincia`): si no existe una con ese nombre y
+        provincia (sin distinguir mayúsculas), se crea en `localidades` (v0.11.0).
       requestBody:
         required: true
         content:
@@ -1850,10 +1852,15 @@ components:
 
     DatosNegocio:
       type: object
-      required: [nombre, localidadId, direccion, telefono]
+      description: |
+        Desde v0.11.0 la localidad es texto libre: el backend busca la localidad con ese nombre y
+        provincia (sin distinguir mayúsculas, espacios normalizados) y, si no existe, la crea. Así
+        se pueden dar de alta negocios en localidades nuevas.
+      required: [nombre, localidad, provincia, direccion, telefono]
       properties:
         nombre: { type: string, minLength: 1, maxLength: 100, examples: [Heladería La Sirena] }
-        localidadId: { type: integer, format: int64 }
+        localidad: { type: string, minLength: 1, maxLength: 100, examples: [Osuna] }
+        provincia: { type: string, minLength: 1, maxLength: 100, examples: [Sevilla] }
         direccion: { type: string, minLength: 1, maxLength: 200, examples: [C/ San Pedro 5] }
         telefono: { type: string, minLength: 9, maxLength: 20, examples: [955 821 456] }
 
@@ -2228,13 +2235,16 @@ components:
         Cifras de todos los pedidos que cumplen el filtro, no solo de la página (indicadores de
         encima de la tabla). Como en las estadísticas (RF-22), `facturado` suma el total de los
         ENTREGADO y `ticketMedio` = facturado / entregados (nulo si no hay entregas).
-      required: [pedidos, pedidosApp, pedidosNegocio, entregados, facturado, canceladosRechazados]
+        `facturadoEfectivo` + `facturadoTarjeta` = `facturado`, según el método de pago (v0.11.0).
+      required: [pedidos, pedidosApp, pedidosNegocio, entregados, facturado, facturadoEfectivo, facturadoTarjeta, canceladosRechazados]
       properties:
         pedidos: { type: integer, format: int64, examples: [45] }
         pedidosApp: { type: integer, format: int64, description: Origen APP., examples: [40] }
         pedidosNegocio: { type: integer, format: int64, description: Origen NEGOCIO (teléfono o mostrador)., examples: [5] }
         entregados: { type: integer, format: int64, examples: [38] }
         facturado: { type: number, examples: [812.3] }
+        facturadoEfectivo: { type: number, description: Entregados pagados en efectivo., examples: [500] }
+        facturadoTarjeta: { type: number, description: Entregados pagados con tarjeta (datáfono)., examples: [312.3] }
         ticketMedio: { type: [number, "null"], examples: [21.38] }
         canceladosRechazados: { type: integer, format: int64, examples: [3] }
     PaginaPedidos:

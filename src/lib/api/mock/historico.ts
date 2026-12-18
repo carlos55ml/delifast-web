@@ -242,13 +242,16 @@ export function filtrar(lista: Pasado[], q: URLSearchParams): Pasado[] {
 
 export function resumir(lista: Pasado[]): ResumenHistorico {
   const entregados = lista.filter((x) => x.pedido.estado === "ENTREGADO");
-  const facturado = redondear(entregados.reduce((s, x) => s + x.pedido.total, 0));
+  const suma = (l: Pasado[]) => redondear(l.reduce((s, x) => s + x.pedido.total, 0));
+  const facturado = suma(entregados);
   return {
     pedidos: lista.length,
     pedidosApp: lista.filter((x) => x.pedido.origen === "APP").length,
     pedidosNegocio: lista.filter((x) => x.pedido.origen === "NEGOCIO").length,
     entregados: entregados.length,
     facturado,
+    facturadoEfectivo: suma(entregados.filter((x) => x.pedido.metodoPago === "EFECTIVO")),
+    facturadoTarjeta: suma(entregados.filter((x) => x.pedido.metodoPago === "TARJETA")),
     ticketMedio: entregados.length ? redondear(facturado / entregados.length) : null,
     canceladosRechazados: lista.filter((x) => x.pedido.estado === "CANCELADO" || x.pedido.estado === "RECHAZADO").length,
   };

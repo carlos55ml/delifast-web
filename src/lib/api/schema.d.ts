@@ -76,6 +76,8 @@ export interface paths {
          * @description En una transacción: crea el negocio y la cuenta del dueño en Supabase Auth con la
          *     Admin API (`inviteUserByEmail`, con `app_metadata` = `{rol: NEGOCIO, negocio_id, es_dueno: true}`).
          *     El dueño recibe un email para crear su contraseña. Si falla la invitación, no se crea el negocio.
+         *     La localidad va como texto (`localidad` + `provincia`): si no existe una con ese nombre y
+         *     provincia (sin distinguir mayúsculas), se crea en `localidades` (v0.11.0).
          */
         post: operations["altaNegocio"];
         delete?: never;
@@ -1123,11 +1125,18 @@ export interface components {
             /** @example Sevilla */
             provincia: string;
         };
+        /**
+         * @description Desde v0.11.0 la localidad es texto libre: el backend busca la localidad con ese nombre y
+         *     provincia (sin distinguir mayúsculas, espacios normalizados) y, si no existe, la crea. Así
+         *     se pueden dar de alta negocios en localidades nuevas.
+         */
         DatosNegocio: {
             /** @example Heladería La Sirena */
             nombre: string;
-            /** Format: int64 */
-            localidadId: number;
+            /** @example Osuna */
+            localidad: string;
+            /** @example Sevilla */
+            provincia: string;
             /** @example C/ San Pedro 5 */
             direccion: string;
             /** @example 955 821 456 */
@@ -1448,6 +1457,7 @@ export interface components {
          * @description Cifras de todos los pedidos que cumplen el filtro, no solo de la página (indicadores de
          *     encima de la tabla). Como en las estadísticas (RF-22), `facturado` suma el total de los
          *     ENTREGADO y `ticketMedio` = facturado / entregados (nulo si no hay entregas).
+         *     `facturadoEfectivo` + `facturadoTarjeta` = `facturado`, según el método de pago (v0.11.0).
          */
         ResumenHistorico: {
             /**
@@ -1474,6 +1484,16 @@ export interface components {
             entregados: number;
             /** @example 812.3 */
             facturado: number;
+            /**
+             * @description Entregados pagados en efectivo.
+             * @example 500
+             */
+            facturadoEfectivo: number;
+            /**
+             * @description Entregados pagados con tarjeta (datáfono).
+             * @example 312.3
+             */
+            facturadoTarjeta: number;
             /** @example 21.38 */
             ticketMedio?: number | null;
             /**

@@ -6,12 +6,14 @@ import { Chip } from "@/components/ui/Chip";
 import { Etiqueta } from "@/components/ui/Etiqueta";
 import { EstadoTabla, Tarjeta } from "@/components/ui/Tarjeta";
 import { api, datos } from "@/lib/api/client";
-import type { EstadoIncidencia } from "@/lib/api/tipos";
+import type { EstadoIncidencia, IncidenciaAdmin } from "@/lib/api/tipos";
 import {
   TEXTO_ESTADO_INCIDENCIA, TEXTO_ORIGEN_INCIDENCIA, TEXTO_TIPO_INCIDENCIA, codigoCorto, fechaRelativa, plural,
 } from "@/lib/formato";
 import { useConsulta } from "@/lib/useConsulta";
 import { Cabecera } from "@/components/panel/Cabecera";
+import { VentanaDetalleHistorico } from "@/components/historico/VentanaDetalleHistorico";
+import { VentanaDetalleIncidencia } from "./VentanaDetalleIncidencia";
 
 const filtros: { clave: string; texto: string; titulo: string; estados?: EstadoIncidencia[] }[] = [
   { clave: "abiertas", texto: "Abiertas", titulo: "Incidencias abiertas", estados: ["ABIERTA", "RESPONDIDA"] },
@@ -25,6 +27,8 @@ const tonoEstado = { ABIERTA: "aviso", RESPONDIDA: "aviso", RESUELTA: "exito" } 
 export function VistaIncidencias() {
   const [filtro, setFiltro] = useState(filtros[0]);
   const [negocioId, setNegocioId] = useState<number>();
+  const [elegida, setElegida] = useState<IncidenciaAdmin>();
+  const [pedidoId, setPedidoId] = useState<number>();
 
   const { datos: incidencias, error, cargando, recargar } = useConsulta(
     () => datos(api.GET("/admin/incidencias", { params: { query: { estado: filtro.estados, negocioId } } })),
@@ -50,7 +54,7 @@ export function VistaIncidencias() {
           <Selector
             valor={negocioId === undefined ? "" : String(negocioId)}
             onCambiar={(v) => setNegocioId(v ? Number(v) : undefined)}
-            opciones={[{ valor: "", texto: "Negocio: Todos" }, ...(negocios ?? []).map((n) => ({ valor: String(n.id), texto: `Negocio: ${n.nombre}` }))]}
+            opciones={[{ valor: "", texto: "Todos los negocios" }, ...(negocios ?? []).map((n) => ({ valor: String(n.id), texto: n.nombre }))]}
             etiquetaAccesible="Negocio"
             className="min-h-11 rounded-[0.625rem] border-[1.5px] border-neutro-borde bg-white py-2.5 pr-3.5 pl-[1.125rem] texto-destacado hover:bg-neutro-fondo focus-visible:outline-2 focus-visible:outline-marca-rojo aria-expanded:border-marca-rojo"
           />
@@ -71,8 +75,17 @@ export function VistaIncidencias() {
               </thead>
               <tbody>
                 {incidencias?.map((inc) => (
-                  <tr key={inc.id} className="border-b border-neutro-borde texto-normal" title={inc.descripcion}>
-                    <td className="py-3 pr-4 font-semibold">{TEXTO_TIPO_INCIDENCIA[inc.tipo]}</td>
+                  <tr
+                    key={inc.id}
+                    onClick={() => setElegida(inc)}
+                    className="cursor-pointer border-b border-neutro-borde texto-normal hover:bg-neutro-fondo"
+                  >
+                    <td className="py-3 pr-4 font-semibold">
+                      {/* El botón hace la fila accesible con teclado; el clic en cualquier celda abre lo mismo. */}
+                      <button type="button" onClick={(e) => { e.stopPropagation(); setElegida(inc); }} className="cursor-pointer text-left font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-marca-rojo">
+                        {TEXTO_TIPO_INCIDENCIA[inc.tipo]}
+                      </button>
+                    </td>
                     <td className="py-3 pr-4">{inc.negocio.nombre}</td>
                     <td className="py-3 pr-4 tabular-nums" title={inc.pedido.codigo}>{codigoCorto(inc.pedido.codigo)}</td>
                     <td className="py-3 pr-4">{TEXTO_ORIGEN_INCIDENCIA[inc.origen]}</td>
@@ -90,6 +103,13 @@ export function VistaIncidencias() {
           {incidencias?.length === 0 && <EstadoTabla>No hay incidencias con este filtro.</EstadoTabla>}
         </Tarjeta>
       </main>
+
+      <VentanaDetalleIncidencia
+        incidencia={elegida}
+        onCerrar={() => setElegida(undefined)}
+        onVerPedido={(id) => { setElegida(undefined); setPedidoId(id); }}
+      />
+      <VentanaDetalleHistorico ambito="admin" id={pedidoId} onCerrar={() => setPedidoId(undefined)} />
     </>
   );
 }

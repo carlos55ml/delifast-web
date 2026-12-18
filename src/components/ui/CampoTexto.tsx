@@ -1,4 +1,4 @@
-import { Children, isValidElement, useId, type InputHTMLAttributes, type OptionHTMLAttributes, type ReactNode } from "react";
+import { Children, isValidElement, useId, type ComponentProps, type OptionHTMLAttributes, type ReactNode } from "react";
 import { type OpcionSelector, Selector } from "./Selector";
 
 const caja =
@@ -7,7 +7,7 @@ const caja =
 type Comunes = { etiqueta: string; error?: string };
 
 /** Campo con etiqueta ("Campo de texto" de Figma: estados normal, foco y error). */
-export function CampoTexto({ etiqueta, error, className = "", ...props }: Comunes & InputHTMLAttributes<HTMLInputElement>) {
+export function CampoTexto({ etiqueta, error, className = "", ...props }: Comunes & ComponentProps<"input">) {
   const id = useId();
   return (
     <div className={`flex min-w-0 flex-1 flex-col gap-1.5 ${className}`}>

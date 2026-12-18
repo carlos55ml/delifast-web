@@ -1,19 +1,20 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { Boton } from "@/components/ui/Boton";
-import { CampoSelect, CampoTexto } from "@/components/ui/CampoTexto";
+import { CampoTexto } from "@/components/ui/CampoTexto";
 import { Icono } from "@/components/ui/Icono";
 import { Modal } from "@/components/ui/Modal";
 import { ErrorApi, api, datos } from "@/lib/api/client";
 import type { DatosNegocio, NegocioAdmin } from "@/lib/api/tipos";
 import { useConsulta } from "@/lib/useConsulta";
 
-type Errores = Partial<Record<"nombre" | "localidadId" | "direccion" | "telefono" | "dueno.nombre" | "dueno.email", string>>;
+type Errores = Partial<Record<"nombre" | "localidad" | "provincia" | "direccion" | "telefono" | "dueno.nombre" | "dueno.email", string>>;
 
 /**
  * A03 Admin · Alta de negocio (RF-28). Con `negocio` sirve también para editar sus datos
  * básicos (icono de lápiz de A02); en ese caso no se pide la cuenta del dueño.
+ * La localidad se escribe (con sugerencias de las que ya existen): si es nueva, el backend la crea.
  */
 export function FormularioNegocio({ abierto, negocio, onCerrar, onGuardado }: {
   abierto: boolean;
@@ -26,6 +27,16 @@ export function FormularioNegocio({ abierto, negocio, onCerrar, onGuardado }: {
   const [errores, setErrores] = useState<Errores>({});
   const [errorGeneral, setErrorGeneral] = useState<string>();
   const [enviando, setEnviando] = useState(false);
+  const idSugerencias = useId();
+  const provincia = useRef<HTMLInputElement>(null);
+
+  /** Al elegir una localidad conocida, rellena su provincia si aún está vacía. */
+  function completarProvincia(nombre: string) {
+    const coincidencias = localidades?.filter((l) => l.nombre.localeCompare(nombre.trim(), "es", { sensitivity: "accent" }) === 0) ?? [];
+    if (provincia.current && !provincia.current.value.trim() && coincidencias.length === 1) {
+      provincia.current.value = coincidencias[0]!.provincia;
+    }
+  }
 
   async function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -33,14 +44,16 @@ export function FormularioNegocio({ abierto, negocio, onCerrar, onGuardado }: {
     const texto = (campo: string) => String(f.get(campo) ?? "").trim();
     const datosNegocio: DatosNegocio = {
       nombre: texto("nombre"),
-      localidadId: Number(f.get("localidadId")),
+      localidad: texto("localidad"),
+      provincia: texto("provincia"),
       direccion: texto("direccion"),
       telefono: texto("telefono"),
     };
 
     const nuevos: Errores = {};
     if (!datosNegocio.nombre) nuevos.nombre = "Escribe el nombre del negocio";
-    if (!datosNegocio.localidadId) nuevos.localidadId = "Elige la localidad";
+    if (!datosNegocio.localidad) nuevos.localidad = "Escribe la localidad";
+    if (!datosNegocio.provincia) nuevos.provincia = "Escribe la provincia";
     if (!datosNegocio.direccion) nuevos.direccion = "Escribe la dirección";
     if (datosNegocio.telefono.replace(/\D/g, "").length < 9) nuevos.telefono = "El teléfono debe tener al menos 9 cifras";
     if (esAlta) {
@@ -81,14 +94,24 @@ export function FormularioNegocio({ abierto, negocio, onCerrar, onGuardado }: {
       {/* key: el formulario se vacía cada vez que se abre */}
       <form key={`${abierto}-${negocio?.id}`} onSubmit={enviar} noValidate className="flex flex-col gap-4">
         <h3 className="texto-subtitulo">Negocio</h3>
+        <CampoTexto etiqueta="Nombre del negocio" name="nombre" defaultValue={negocio?.nombre} placeholder="Heladería La Sirena" error={errores.nombre} autoFocus />
         <div className="flex flex-col gap-4 sm:flex-row">
-          <CampoTexto etiqueta="Nombre del negocio" name="nombre" defaultValue={negocio?.nombre} placeholder="Heladería La Sirena" error={errores.nombre} autoFocus />
-          <CampoSelect etiqueta="Localidad" name="localidadId" defaultValue={negocio?.localidad.id ?? ""} error={errores.localidadId}>
-            <option value="" disabled>{localidades ? "Elige una localidad" : "Cargando…"}</option>
-            {localidades?.map((l) => (
-              <option key={l.id} value={l.id}>{l.nombre} ({l.provincia})</option>
-            ))}
-          </CampoSelect>
+          <CampoTexto
+            etiqueta="Localidad"
+            name="localidad"
+            defaultValue={negocio?.localidad.nombre}
+            placeholder="Osuna"
+            list={idSugerencias}
+            maxLength={100}
+            autoComplete="off"
+            onChange={(e) => completarProvincia(e.target.value)}
+            error={errores.localidad}
+          />
+          <CampoTexto ref={provincia} etiqueta="Provincia" name="provincia" defaultValue={negocio?.localidad.provincia} placeholder="Sevilla" maxLength={100} autoComplete="off" error={errores.provincia} />
+          {/* Sugerencias de las localidades que ya existen; se puede escribir una nueva. */}
+          <datalist id={idSugerencias}>
+            {localidades?.map((l) => <option key={l.id} value={l.nombre}>{l.provincia}</option>)}
+          </datalist>
         </div>
         <div className="flex flex-col gap-4 sm:flex-row">
           <CampoTexto etiqueta="Dirección" name="direccion" defaultValue={negocio?.direccion} placeholder="C/ San Pedro 5" error={errores.direccion} autoComplete="street-address" />

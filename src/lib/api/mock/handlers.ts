@@ -155,10 +155,25 @@ const porFechaDesc = <T extends { fechaCreacion: string }>(a: T, b: T) => b.fech
 function validarDatos(d: Partial<DatosNegocio>): string[] {
   const errores: string[] = [];
   if (!d.nombre?.trim()) errores.push("nombre: no puede estar vacío");
-  if (!localidades.some((l) => l.id === d.localidadId)) errores.push("localidadId: la localidad no existe");
+  if (!d.localidad?.trim()) errores.push("localidad: no puede estar vacía");
+  if (!d.provincia?.trim()) errores.push("provincia: no puede estar vacía");
   if (!d.direccion?.trim()) errores.push("direccion: no puede estar vacía");
   if (!d.telefono || d.telefono.replace(/\D/g, "").length < 9) errores.push("telefono: debe tener al menos 9 cifras");
   return errores;
+}
+
+/** Como el backend (v0.11.0): busca la localidad por nombre y provincia y, si no está, la crea. */
+function localidadDe(d: DatosNegocio) {
+  const limpio = (s: string) => s.trim().replace(/\s+/g, " ");
+  const nombre = limpio(d.localidad);
+  const provincia = limpio(d.provincia);
+  const igual = (a: string, b: string) => a.localeCompare(b, "es", { sensitivity: "accent" }) === 0;
+  let encontrada = localidades.find((l) => igual(l.nombre, nombre) && igual(l.provincia, provincia));
+  if (!encontrada) {
+    encontrada = { id: Math.max(0, ...localidades.map((l) => l.id)) + 1, nombre, provincia };
+    localidades.push(encontrada);
+  }
+  return encontrada;
 }
 
 function resumen(): ResumenAdmin {
@@ -526,7 +541,7 @@ export async function responderSimulado(request: Request, schemaPath: string): P
       const nuevo: NegocioAdmin = {
         id: Math.max(...negocios.map((n) => n.id)) + 1,
         nombre: alta.nombre.trim(),
-        localidad: localidades.find((l) => l.id === alta.localidadId)!,
+        localidad: localidadDe(alta),
         direccion: alta.direccion.trim(),
         telefono: alta.telefono.trim(),
         dueno: { id: crypto.randomUUID(), nombre: alta.dueno.nombre.trim(), email },
@@ -546,7 +561,7 @@ export async function responderSimulado(request: Request, schemaPath: string): P
       if (errores.length) return problema(400, "Datos de entrada no válidos", { errores });
       Object.assign(negocio, {
         nombre: datos.nombre.trim(),
-        localidad: localidades.find((l) => l.id === datos.localidadId)!,
+        localidad: localidadDe(datos),
         direccion: datos.direccion.trim(),
         telefono: datos.telefono.trim(),
       });
