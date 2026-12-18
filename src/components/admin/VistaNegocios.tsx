@@ -61,7 +61,7 @@ export function VistaNegocios() {
         titulo="Negocios"
         subtitulo={negocios && `${plural(negocios.length, "negocio")} en ${plural(numLocalidades, "localidad", "localidades")}`}
       />
-      <main className="flex flex-1 flex-col gap-6 px-8 py-7">
+      <main className="flex flex-1 flex-col gap-6 px-4 py-5 md:px-8 md:py-7">
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar negocios">
           {filtros.map((f) => (
             <Chip key={f.texto} texto={f.texto} seleccionado={filtro === f.activo} onClick={() => setFiltro(f.activo)} />
@@ -79,7 +79,44 @@ export function VistaNegocios() {
           subtitulo="Un negocio suspendido deja de aparecer en la app"
           accion={<Boton onClick={() => setFormulario({ abierto: true })}>+ Dar de alta negocio</Boton>}
         >
-          <div className="overflow-x-auto">
+          {/* Móvil: una ficha por negocio en lugar de la tabla. */}
+          <ul className="flex flex-col md:hidden">
+            {visibles.map((n) => (
+              <li key={n.id} className="flex flex-col gap-2 border-b border-neutro-borde py-3 last:border-b-0">
+                <div className="flex items-start gap-3">
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <p className="truncate texto-destacado">{n.nombre}</p>
+                    <p className="truncate texto-pequeno text-neutro-texto-secundario">
+                      {n.localidad.nombre} · {n.dueno?.nombre ?? "Sin cuenta"}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setFormulario({ abierto: true, negocio: n })}
+                    aria-label={`Editar ${n.nombre}`}
+                    className="-m-1.5 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-neutro-fondo focus-visible:outline-2 focus-visible:outline-marca-rojo"
+                  >
+                    <Icono nombre="editar" />
+                  </button>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Interruptor
+                      activado={n.activo}
+                      etiqueta={`${n.nombre}: ${n.activo ? "activo" : "suspendido"}`}
+                      deshabilitado={cambiando === n.id}
+                      onChange={(valor) => cambiarActivo(n, valor)}
+                    />
+                    <span className={`texto-pequeno ${n.activo ? "text-neutro-texto-secundario" : "text-estado-error"}`}>
+                      {n.activo ? "Activo" : "Suspendido"}
+                    </span>
+                  </div>
+                  <span className="texto-pequeno text-neutro-texto-secundario tabular-nums">{plural(n.pedidosHoy, "pedido")} hoy</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[51.25rem] border-collapse text-left">
               <thead>
                 <tr className="border-b border-neutro-borde texto-etiqueta text-neutro-texto-secundario">

@@ -56,11 +56,22 @@ export function VistaEquipo() {
   return (
     <>
       <CabeceraNegocio titulo="Equipo" subtitulo="Solo el dueño puede crear cuentas de empleados y repartidores" />
-      <main className="flex flex-col gap-6 px-8 py-7">
+      <main className="flex flex-col gap-6 px-4 py-5 md:px-8 md:py-7">
         {errorActivo && <p role="alert" className="rounded-[0.625rem] bg-marca-rojo-claro px-4 py-2.5 texto-pequeno text-estado-error">{errorActivo}</p>}
 
         <Tarjeta titulo="Empleados" subtitulo="Tienen acceso a todo el panel" accion={botonAlta("empleado", "+ Añadir empleado")}>
-          <Tabla columnas={["Nombre", "Email", "Rol", "Estado"]} anchos={["", "w-[17.5rem]", "w-[8.75rem]", "w-[8.75rem]"]} consulta={empleados}>
+          <Tabla columnas={["Nombre", "Email", "Rol", "Estado"]} anchos={["", "w-[17.5rem]", "w-[8.75rem]", "w-[8.75rem]"]} consulta={empleados}
+            movil={empleados.datos?.map((e) => (
+              <FichaMiembro
+                key={e.id}
+                nombre={e.nombre}
+                detalle={`${e.esDueno ? "Dueño" : "Empleado"} · ${e.email}`}
+                estado={e.esDueno
+                  ? <span className="inline-flex rounded-full bg-neutro-gris px-2.5 py-1 texto-etiqueta text-neutro-texto-secundario">Siempre activo</span>
+                  : <EstadoActivo activo={e.activo} nombre={e.nombre} onCambio={(v) => cambiarActivo("empleado", e.id, v)} />}
+                editar={!e.esDueno && <BotonEditar nombre={e.nombre} onClick={() => setFormulario({ tipo: "empleado", miembro: e })} />}
+              />
+            ))}>
             {empleados.datos?.map((e) => (
               <tr key={e.id} className="border-b border-neutro-borde">
                 <td className={`${celda} texto-destacado`}>{e.nombre}</td>
@@ -83,7 +94,16 @@ export function VistaEquipo() {
         </Tarjeta>
 
         <Tarjeta titulo="Repartidores" subtitulo="Una cuenta desactivada no puede iniciar sesión" accion={botonAlta("repartidor", "+ Añadir repartidor")}>
-          <Tabla columnas={["Nombre", "Teléfono", "Repartos hoy", "Estado"]} anchos={["", "w-[11.25rem]", "w-[8.75rem]", "w-[8.75rem]"]} consulta={repartidores}>
+          <Tabla columnas={["Nombre", "Teléfono", "Repartos hoy", "Estado"]} anchos={["", "w-[11.25rem]", "w-[8.75rem]", "w-[8.75rem]"]} consulta={repartidores}
+            movil={repartidores.datos?.map((r) => (
+              <FichaMiembro
+                key={r.id}
+                nombre={r.nombre}
+                detalle={[r.telefono ?? "Sin teléfono", `${r.repartosHoy} ${r.repartosHoy === 1 ? "reparto" : "repartos"} hoy`, r.activo && !r.disponible && "No disponible ahora"].filter(Boolean).join(" · ")}
+                estado={<EstadoActivo activo={r.activo} nombre={r.nombre} onCambio={(v) => cambiarActivo("repartidor", r.id, v)} />}
+                editar={<BotonEditar nombre={r.nombre} onClick={() => setFormulario({ tipo: "repartidor", miembro: r })} />}
+              />
+            ))}>
             {repartidores.datos?.map((r) => (
               <tr key={r.id} className="border-b border-neutro-borde">
                 <td className={celda}>
@@ -124,8 +144,10 @@ function poner<T extends { id: string }>(lista: T[], elemento: T): T[] {
   return lista.some((x) => x.id === elemento.id) ? lista.map((x) => (x.id === elemento.id ? elemento : x)) : [...lista, elemento];
 }
 
-function Tabla({ columnas, anchos, consulta, children }: {
+function Tabla({ columnas, anchos, consulta, movil, children }: {
   columnas: string[];
+  /** Fichas que sustituyen a la tabla en el móvil. */
+  movil?: ReactNode;
   anchos: string[];
   consulta: { datos?: unknown[]; error?: Error; recargar: () => void };
   children: ReactNode;
@@ -133,7 +155,9 @@ function Tabla({ columnas, anchos, consulta, children }: {
   if (consulta.error && !consulta.datos) return <EstadoTabla error onReintentar={consulta.recargar}>No se ha podido cargar. {consulta.error.message}</EstadoTabla>;
   if (!consulta.datos) return <EstadoTabla>Cargando…</EstadoTabla>;
   return (
-    <div className="overflow-x-auto">
+    <>
+    <ul className="flex flex-col md:hidden">{movil}</ul>
+    <div className="hidden overflow-x-auto md:block">
       <table className="w-full min-w-[45rem] border-collapse">
         <thead>
           <tr className="border-b border-neutro-borde">
@@ -144,6 +168,23 @@ function Tabla({ columnas, anchos, consulta, children }: {
         <tbody>{children}</tbody>
       </table>
     </div>
+    </>
+  );
+}
+
+/** Una persona del equipo en el móvil: nombre y datos arriba, estado y editar abajo. */
+function FichaMiembro({ nombre, detalle, estado, editar }: { nombre: string; detalle: string; estado: ReactNode; editar?: ReactNode }) {
+  return (
+    <li className="flex flex-col gap-2 border-b border-neutro-borde py-3 last:border-b-0">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <p className="truncate texto-destacado">{nombre}</p>
+        <p className="texto-pequeno break-all text-neutro-texto-secundario">{detalle}</p>
+      </div>
+      <div className="flex min-h-8 items-center justify-between gap-3">
+        {estado}
+        {editar}
+      </div>
+    </li>
   );
 }
 

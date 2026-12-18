@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Boton } from "@/components/ui/Boton";
 import { Chip } from "@/components/ui/Chip";
 import { Etiqueta } from "@/components/ui/Etiqueta";
@@ -18,7 +18,7 @@ const FILTROS: { texto: string; estados: EstadoIncidencia[] }[] = [
   { texto: "Todas", estados: [] },
 ];
 const tonoEstado = { ABIERTA: "aviso", RESPONDIDA: "aviso", RESUELTA: "exito" } as const;
-const tarjeta = "flex flex-col rounded-2xl bg-white px-6 py-5 shadow-tarjeta";
+const tarjeta = "flex flex-col rounded-2xl bg-white px-4 py-4 shadow-tarjeta md:px-6 md:py-5";
 const esHoy = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
 
 /** N05 Incidencias: lista filtrable y detalle para responder y resolver (RF-21). */
@@ -27,6 +27,14 @@ export function VistaIncidenciasNegocio() {
   // Se piden todas una vez y se filtran aquí: así el subtítulo cuenta abiertas y resueltas.
   const { datos: incidencias, error, recargar, fijar } = useConsulta(() => datos(api.GET("/negocio/incidencias")), []);
   const [elegidaId, setElegidaId] = useState<number>();
+  const detalle = useRef<HTMLElement>(null);
+  /** En pantallas estrechas el detalle queda debajo de la lista: se baja hasta él al elegir. */
+  function elegir(id: number) {
+    setElegidaId(id);
+    if (window.matchMedia("(max-width: 63.99rem)").matches) {
+      requestAnimationFrame(() => detalle.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }
+  }
 
   const { estados } = FILTROS[filtro]!;
   const visibles = incidencias?.filter((i) => estados.length === 0 || estados.includes(i.estado));
@@ -40,7 +48,7 @@ export function VistaIncidenciasNegocio() {
   return (
     <>
       <CabeceraNegocio titulo="Incidencias" subtitulo={subtitulo} />
-      <main className="flex flex-1 flex-col gap-6 px-8 py-7 lg:flex-row lg:items-stretch">
+      <main className="flex flex-1 flex-col gap-6 px-4 py-5 md:px-8 md:py-7 lg:flex-row lg:items-stretch">
         {error && !incidencias ? (
           <EstadoTabla error onReintentar={recargar}>No se han podido cargar las incidencias. {error.message}</EstadoTabla>
         ) : (
@@ -60,7 +68,7 @@ export function VistaIncidenciasNegocio() {
                     <li key={inc.id}>
                       <button
                         type="button"
-                        onClick={() => setElegidaId(inc.id)}
+                        onClick={() => elegir(inc.id)}
                         aria-current={activa ? "true" : undefined}
                         className={`flex w-full cursor-pointer flex-col gap-1.5 rounded-xl px-3.5 py-3 text-left focus-visible:outline-2 focus-visible:outline-marca-rojo ${
                           activa ? "bg-marca-rojo-claro" : "border border-neutro-borde hover:bg-neutro-fondo"
@@ -80,7 +88,7 @@ export function VistaIncidenciasNegocio() {
               </ul>
             </section>
 
-            <section aria-label="Detalle de la incidencia" className={`${tarjeta} min-w-0 flex-1 gap-4`}>
+            <section ref={detalle} aria-label="Detalle de la incidencia" className={`${tarjeta} min-w-0 flex-1 gap-4`}>
               {elegida ? <Detalle key={elegida.id} incidencia={elegida} onActualizada={actualizar} /> : (
                 <p className="texto-normal text-neutro-texto-secundario">{incidencias ? "Elige una incidencia para ver el detalle." : "Cargando…"}</p>
               )}

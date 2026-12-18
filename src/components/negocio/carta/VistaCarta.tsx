@@ -14,7 +14,7 @@ import { CabeceraNegocio } from "../CabeceraNegocio";
 import { FormularioCategoria } from "./FormularioCategoria";
 import { FormularioProducto } from "./FormularioProducto";
 
-const tarjeta = "flex flex-col rounded-2xl bg-white px-6 py-5 shadow-tarjeta";
+const tarjeta = "flex flex-col rounded-2xl bg-white px-4 py-4 shadow-tarjeta md:px-6 md:py-5";
 const botonIcono = "cursor-pointer rounded-md p-0.5 hover:bg-neutro-fondo focus-visible:outline-2 focus-visible:outline-marca-rojo";
 
 /** N03 Carta: categorías a la izquierda y productos de la elegida a la derecha (RF-17). */
@@ -56,7 +56,7 @@ export function VistaCarta() {
   return (
     <>
       <CabeceraNegocio titulo="Carta" subtitulo={subtitulo} />
-      <main className="flex flex-1 flex-col gap-6 px-8 py-7 lg:flex-row lg:items-stretch">
+      <main className="flex flex-1 flex-col gap-6 px-4 py-5 md:px-8 md:py-7 lg:flex-row lg:items-stretch">
         {error && !carta ? (
           <EstadoTabla error onReintentar={recargar}>No se ha podido cargar la carta. {error.message}</EstadoTabla>
         ) : (
@@ -110,8 +110,41 @@ export function VistaCarta() {
 
               {errorDisponible && <p role="alert" className="pb-2 texto-pequeno text-estado-error">{errorDisponible}</p>}
 
+              {/* Móvil: una ficha por producto en lugar de la tabla. */}
+              <ul className="flex flex-col md:hidden">
+                {elegida?.productos.map((p) => (
+                  <li key={p.id} className="flex flex-col gap-2 border-b border-neutro-borde py-3 last:border-b-0">
+                    <div className="flex items-start gap-3">
+                      <FotoProducto producto={p} />
+                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="texto-destacado">{p.nombre}</span>
+                        {p.descripcion && <span className="line-clamp-2 texto-pequeno text-neutro-texto-secundario">{p.descripcion}</span>}
+                      </div>
+                      <span className="texto-destacado whitespace-nowrap">{euros(p.precio)}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2">
+                        <Interruptor
+                          activado={p.disponible}
+                          onChange={(v) => cambiarDisponible(p, v)}
+                          etiqueta={p.disponible ? `Marcar ${p.nombre} como agotado` : `Marcar ${p.nombre} como disponible`}
+                        />
+                        <span className={`texto-pequeno ${p.disponible ? "text-neutro-texto-secundario" : "text-estado-error"}`}>{p.disponible ? "Disponible" : "Agotado"}</span>
+                      </div>
+                      <div className="flex gap-1">
+                        <button type="button" className={`${botonIcono} flex size-11 items-center justify-center`} aria-label={`Editar ${p.nombre}`} onClick={() => setFormProducto({ producto: p })}>
+                          <Icono nombre="editar" />
+                        </button>
+                        <button type="button" className={`${botonIcono} flex size-11 items-center justify-center`} aria-label={`Borrar ${p.nombre}`} onClick={() => setBorrarProducto(p)}>
+                          <Icono nombre="papelera" />
+                        </button>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[38.75rem] border-collapse">
+                <table className="hidden w-full min-w-[38.75rem] border-collapse md:table">
                   <thead>
                     <tr className="border-b border-neutro-borde text-left texto-etiqueta text-neutro-texto-secundario">
                       <th scope="col" className="py-2 pr-4 font-medium">Producto</th>

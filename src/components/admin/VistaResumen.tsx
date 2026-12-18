@@ -29,10 +29,10 @@ export function VistaResumen() {
   return (
     <>
       <Cabecera titulo="Resumen de la plataforma" subtitulo={hoy && fechaLarga(hoy)} />
-      <main className="flex flex-1 flex-col gap-6 px-8 py-7">
+      <main className="flex flex-1 flex-col gap-6 px-4 py-5 md:px-8 md:py-7">
         {error && <EstadoTabla error onReintentar={recargar}>{error.message}</EstadoTabla>}
 
-        <div className="grid grid-cols-2 gap-6 xl:grid-cols-4" aria-busy={cargando}>
+        <div className="grid grid-cols-2 gap-3 md:gap-6 xl:grid-cols-4" aria-busy={cargando}>
           <TarjetaKpi
             etiqueta="Negocios activos"
             valor={resumen?.negociosActivos ?? "–"}
@@ -53,7 +53,26 @@ export function VistaResumen() {
 
         <div className="flex flex-col items-start gap-6 xl:flex-row">
           <Tarjeta titulo="Pedidos de hoy por negocio" className="w-full min-w-0 flex-1">
-            <div className="overflow-x-auto">
+            {/* Móvil: una fila compacta por negocio en lugar de la tabla. */}
+            <ul className="flex flex-col md:hidden">
+              {resumen?.pedidosHoyPorNegocio.map((fila) => (
+                <li key={fila.negocioId} className="border-b border-neutro-borde last:border-b-0">
+                  <Link
+                    href={historicoDe(fila.negocioId)}
+                    className="flex items-center gap-3 py-3 focus-visible:outline-2 focus-visible:outline-marca-rojo"
+                  >
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="truncate texto-destacado">{fila.nombre}</span>
+                      <span className="truncate texto-pequeno text-neutro-texto-secundario">
+                        {fila.localidad} · {plural(fila.pedidos, "pedido")}
+                      </span>
+                    </span>
+                    <Etiqueta texto={fila.abierto ? "Abierto" : "Cerrado"} tono={fila.abierto ? "exito" : "neutro"} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[35rem] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-neutro-borde texto-etiqueta text-neutro-texto-secundario">

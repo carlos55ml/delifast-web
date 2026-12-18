@@ -114,14 +114,14 @@ function Formulario({ onCerrar, onCreado }: { onCerrar: () => void; onCreado: (p
         if (errores[campo]) setErrores((actual) => ({ ...actual, [campo]: undefined }));
       }}
       noValidate
-      className="grid grid-cols-[minmax(0,1fr)_360px] gap-7">
+      className="grid gap-5 md:grid-cols-[minmax(0,1fr)_360px] md:gap-7">
       <div className="flex min-w-0 flex-col gap-4">
         <h3 className="texto-subtitulo">Datos del cliente</h3>
-        <div className="flex gap-4">
+        <div className="flex flex-col gap-4 sm:flex-row">
           <CampoTexto etiqueta="Nombre del cliente" name="nombreCliente" placeholder="Laura Gómez" maxLength={100} autoComplete="off" error={errores.nombreCliente} />
           <CampoTexto etiqueta="Teléfono" name="telefono" type="tel" placeholder="611 222 333" maxLength={20} autoComplete="off" error={errores.telefono} />
         </div>
-        <div className="flex gap-4">
+        <div className="flex flex-col gap-4 sm:flex-row">
           {/* El código postal y la localidad se asumen: el negocio solo reparte en su localidad. */}
           <CampoTexto etiqueta="Calle y número" name="calle" placeholder="C/ San Pedro 14, 1º A" maxLength={200} autoComplete="off" error={errores.calle} />
         </div>
@@ -155,7 +155,7 @@ function Formulario({ onCerrar, onCreado }: { onCerrar: () => void; onCreado: (p
         {errores.lineas && <p role="alert" className="texto-etiqueta text-estado-error">{errores.lineas}</p>}
       </div>
 
-      <aside aria-labelledby="resumen-titulo" className="flex flex-col gap-3 rounded-2xl bg-neutro-fondo p-5">
+      <aside aria-labelledby="resumen-titulo" className="flex flex-col gap-3 rounded-2xl bg-neutro-fondo p-4 md:p-5">
         <h3 id="resumen-titulo" className="texto-subtitulo">Resumen del pedido</h3>
         {elegidos.length === 0 && <p className="texto-pequeno text-neutro-texto-secundario">Todavía no hay productos.</p>}
         {elegidos.map((p) => (

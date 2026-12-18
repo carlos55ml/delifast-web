@@ -59,7 +59,7 @@ function Contenido({ pedido, ocupado, onCerrar, onAccion, onAsignar }: Parameter
       onCerrar={onCerrar}
       tamano="medio"
     >
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,20rem)] gap-7">
+      <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] md:gap-7">
         <div className="flex min-w-0 flex-col gap-3">
           <div className="flex flex-col gap-2.5 rounded-xl bg-neutro-fondo px-4 py-3.5">
             <p className="texto-destacado">{pedido.cliente.nombre}</p>
@@ -100,7 +100,7 @@ function Contenido({ pedido, ocupado, onCerrar, onAccion, onAsignar }: Parameter
           <Fila izquierda="Pago" derecha={`${TEXTO_METODO_PAGO[pedido.metodoPago]}, al repartidor`} pequena />
         </div>
 
-        <div className="flex min-w-0 flex-col gap-4 border-l border-neutro-borde pl-7">
+        <div className="flex min-w-0 flex-col gap-4 border-t border-neutro-borde pt-5 md:border-t-0 md:border-l md:pt-0 md:pl-7">
 
           {pedido.estado === "RECIBIDO" ? (
             rechazando ? (

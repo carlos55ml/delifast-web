@@ -95,7 +95,7 @@ export function VistaPedidos() {
   return (
     <>
       <CabeceraNegocio titulo="Pedidos" subtitulo={subtitulo} onNuevoPedido={() => setCreando(true)} />
-      <main className="flex min-h-0 flex-1 flex-col gap-3 px-8 py-7">
+      <main className="flex min-h-0 flex-1 flex-col gap-3 px-4 py-5 md:px-8 md:py-7">
         <p aria-live="assertive" className="sr-only">{anuncio}</p>
         {errorAccion && (
           <p role="alert" className="rounded-[0.625rem] bg-marca-rojo-claro px-4 py-2.5 texto-pequeno text-estado-error">
@@ -105,12 +105,12 @@ export function VistaPedidos() {
         {error && !pedidos ? (
           <EstadoTabla error onReintentar={recargar}>No se han podido cargar los pedidos. {error.message}</EstadoTabla>
         ) : (
-          <div className="grid min-h-[30rem] flex-1 auto-cols-[minmax(240px,1fr)] grid-flow-col gap-4 overflow-x-auto pb-2 [grid-template-rows:minmax(0,1fr)]" aria-busy={cargando && !pedidos}>
+          <div className="grid min-h-[30rem] flex-1 auto-cols-[85%] grid-flow-col gap-3 overflow-x-auto pb-2 max-md:snap-x max-md:snap-mandatory md:auto-cols-[minmax(240px,1fr)] md:gap-4 [grid-template-rows:minmax(0,1fr)]" aria-busy={cargando && !pedidos}>
             {COLUMNAS.map(({ estado, vacia }) => {
               // Por orden de llegada: el más antiguo arriba (el primero que llega, el primero que se atiende).
               const columna = (pedidos ?? []).filter((p) => p.estado === estado).sort(porLlegada);
               return (
-                <section key={estado} aria-label={`Columna ${estado.toLowerCase().replace("_", " ")}`} className="flex min-h-0 flex-col gap-3 rounded-2xl bg-neutro-columna p-3">
+                <section key={estado} aria-label={`Columna ${estado.toLowerCase().replace("_", " ")}`} className="flex min-h-0 snap-start flex-col gap-3 rounded-2xl bg-neutro-columna p-3">
                   <div className="flex shrink-0 items-center justify-between">
                     <EtiquetaEstado estado={estado} />
                     <span className="texto-destacado text-neutro-texto-secundario">{pedidos ? columna.length : ""}</span>

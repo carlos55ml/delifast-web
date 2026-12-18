@@ -36,6 +36,7 @@ export function VistaHistorico({ ambito, negocioInicial = "" }: {
   const [orden, setOrden] = useState<OrdenHistorico>("FECHA_DESC");
   const [detalleId, setDetalleId] = useState<number>();
   const [exportando, setExportando] = useState(false);
+  const [masFiltros, setMasFiltros] = useState(false);
   const admin = ambito === "admin";
 
   // Las fechas por defecto dependen de hoy, que solo se conoce en el navegador.
@@ -81,6 +82,11 @@ export function VistaHistorico({ ambito, negocioInicial = "" }: {
   const lista = useRef<HTMLDivElement>(null);
   useEffect(() => { lista.current?.scrollTo({ top: 0 }); }, [pagina, filtros, orden]);
 
+  // Filtros con valor que en el móvil quedan dentro de "Más filtros".
+  const numFiltrosOcultos = filtros
+    ? (admin ? [filtros.negocioId, filtros.localidadId] : [filtros.metodoPago, filtros.repartidorId]).concat(filtros.estado, filtros.origen).filter(Boolean).length
+    : 0;
+
   const resumen = resultado?.resumen;
   const pedidos = resultado?.contenido;
   const total = resultado?.totalElementos ?? 0;
@@ -92,10 +98,11 @@ export function VistaHistorico({ ambito, negocioInicial = "" }: {
         subtitulo={admin ? "Todos los negocios de DeliFast" : "Todos los pedidos del negocio, con filtros y exportación"}
       />
       {/* Solo se desplaza la lista de pedidos: filtros, cifras y acciones quedan fijos arriba. */}
-      <main className="flex min-h-0 flex-1 flex-col gap-5 px-8 py-6">
+      {/* En el móvil se desplaza la página entera: no hay alto para dejar fijos filtros y cifras. */}
+      <main className="flex flex-1 flex-col gap-4 px-4 py-5 md:min-h-0 md:gap-5 md:px-8 md:py-6">
         {/* Filtros */}
-        <section aria-label="Filtros del histórico" className="flex shrink-0 flex-wrap items-end gap-3 rounded-2xl bg-white px-5 py-4 shadow-tarjeta xl:flex-nowrap">
-          <Campo etiqueta="Buscar" ancho="w-[15.625rem] shrink-0">
+        <section aria-label="Filtros del histórico" className="flex shrink-0 flex-wrap items-end gap-3 rounded-2xl bg-white px-5 py-4 shadow-tarjeta">
+          <Campo etiqueta="Buscar" ancho="w-full shrink-0 sm:w-[15.625rem]">
             {/* eslint-disable-next-line @next/next/no-img-element -- icono SVG de Figma */}
             <img src="/iconos/buscar.svg" alt="" width={18} height={18} aria-hidden className="size-[1.125rem]" />
             <input
@@ -107,7 +114,7 @@ export function VistaHistorico({ ambito, negocioInicial = "" }: {
               className="min-w-0 flex-1 bg-transparent texto-pequeno outline-none placeholder:text-neutro-texto-secundario"
             />
           </Campo>
-          <Campo etiqueta="Fechas" ancho="w-[19.375rem] shrink-0">
+          <Campo etiqueta="Fechas" ancho="w-full shrink-0 sm:w-[19.375rem]">
             <input
               type="date"
               aria-label="Desde"
@@ -126,6 +133,16 @@ export function VistaHistorico({ ambito, negocioInicial = "" }: {
               className="min-w-0 flex-1 bg-transparent texto-pequeno outline-none"
             />
           </Campo>
+          <button
+            type="button"
+            onClick={() => setMasFiltros((v) => !v)}
+            aria-expanded={masFiltros}
+            className="flex h-11 w-full cursor-pointer items-center justify-center rounded-[0.625rem] border border-neutro-borde texto-destacado hover:bg-neutro-fondo focus-visible:outline-2 focus-visible:outline-marca-rojo sm:hidden"
+          >
+            {masFiltros ? "Menos filtros" : `Más filtros${numFiltrosOcultos ? ` (${numFiltrosOcultos})` : ""}`}
+          </button>
+          {/* En el móvil los desplegables se muestran con "Más filtros"; desde 640 px, siempre. */}
+          <div className={`${masFiltros ? "grid w-full grid-cols-2 gap-3" : "hidden"} sm:contents`}>
           {admin && (
             <Desplegable etiqueta="Negocio" valor={filtros?.negocioId ?? ""} onCambiar={(negocioId) => cambiar({ negocioId })}
               opciones={[["", "Todos"], ...(negocios ?? []).map((n) => [String(n.id), n.nombre] as [string, string])]} />
@@ -145,10 +162,11 @@ export function VistaHistorico({ ambito, negocioInicial = "" }: {
                 opciones={[["", "Todos"], ...(repartidores ?? []).map((r) => [r.id, r.nombre] as [string, string])]} />
             </>
           )}
+          </div>
         </section>
 
         {/* Cifras del periodo filtrado (todas las páginas) */}
-        <div className="flex shrink-0 gap-4">
+        <div className="grid shrink-0 grid-cols-2 gap-3 md:flex md:gap-4">
           <TarjetaKpi etiqueta="Pedidos" valor={resumen ? resumen.pedidos.toLocaleString("es-ES") : "—"} tono="neutro"
             detalle={resumen ? `${resumen.pedidosApp.toLocaleString("es-ES")} desde la app · ${resumen.pedidosNegocio.toLocaleString("es-ES")} por teléfono` : "…"} />
           <TarjetaKpi etiqueta="Facturado" valor={resumen ? euros(resumen.facturado) : "—"} tono="neutro"
@@ -162,25 +180,50 @@ export function VistaHistorico({ ambito, negocioInicial = "" }: {
         </div>
 
         {/* Resultados y acciones */}
-        <div className="flex shrink-0 items-center gap-3">
-          <p role="status" className="flex-1 texto-pequeno text-neutro-texto-secundario">
+        <div className="flex shrink-0 flex-wrap items-center gap-3 md:flex-nowrap">
+          <p role="status" className="w-full texto-pequeno md:w-auto md:flex-1 text-neutro-texto-secundario">
             {resultado
               ? `${plural(total, "pedido encontrado", "pedidos encontrados")} · ${TEXTO_ORDEN[orden]}${filtros?.desde || filtros?.hasta ? ` · ${rango(filtros)}` : ""}`
               : "Cargando…"}
           </p>
-          <Boton tipo="fantasma" onClick={limpiar}>Limpiar filtros</Boton>
-          <Boton tipo="secundario" disabled={!resultado || total === 0} onClick={() => setExportando(true)} className="gap-2">
+          <Boton tipo="fantasma" onClick={limpiar} className="max-md:flex-1">Limpiar filtros</Boton>
+          <Boton tipo="secundario" disabled={!resultado || total === 0} onClick={() => setExportando(true)} className="gap-2 max-md:flex-1">
             {/* eslint-disable-next-line @next/next/no-img-element -- icono SVG de Figma */}
             <img src="/iconos/descargar.svg" alt="" width={18} height={18} aria-hidden className="size-[1.125rem]" />
-            Exportar CSV / Excel
+            <span className="md:hidden">Exportar</span>
+            <span className="hidden md:inline">Exportar CSV / Excel</span>
           </Boton>
         </div>
 
         {/* Tabla */}
-        <section aria-label="Pedidos" className="flex min-h-[16.25rem] flex-1 flex-col overflow-hidden rounded-2xl bg-white shadow-tarjeta">
+        <section aria-label="Pedidos" className="flex shrink-0 flex-col overflow-hidden rounded-2xl md:min-h-[16.25rem] md:flex-1 md:shrink bg-white shadow-tarjeta">
           {/* relative: los textos sr-only (position: absolute) de las filas se quedan dentro de la lista y no alargan la página. */}
-          <div ref={lista} className="relative min-h-0 flex-1 overflow-auto overscroll-contain">
-            <table className="w-full min-w-[60rem] border-collapse text-left">
+          <div ref={lista} className="relative min-h-0 flex-1 overflow-auto md:overscroll-contain">
+            {/* Móvil: una ficha por pedido en lugar de la tabla. */}
+            <ul className={`flex flex-col md:hidden ${cargando && pedidos ? "opacity-60 transition-opacity" : ""}`}>
+              {pedidos?.map((p) => (
+                <li key={p.id} className="border-b border-neutro-borde last:border-b-0">
+                  <button type="button" onClick={() => setDetalleId(p.id)}
+                    className="flex w-full cursor-pointer flex-col gap-1.5 px-4 py-3 text-left hover:bg-marca-rojo-claro/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-marca-rojo">
+                    <span className="flex items-center gap-2">
+                      <span className="texto-destacado tabular-nums" title={p.codigo}>{codigoCorto(p.codigo)}</span>
+                      <time dateTime={p.fechaCreacion} className="flex-1 texto-pequeno text-neutro-texto-secundario tabular-nums">{fechaHoraCorta(p.fechaCreacion)}</time>
+                      <span className="texto-destacado tabular-nums">{euros(p.total)}</span>
+                    </span>
+                    <span className="truncate texto-pequeno">
+                      {admin ? `${p.negocio.nombre} · ${p.negocio.localidad}` : p.cliente}
+                    </span>
+                    <span className="flex flex-wrap items-center gap-2 texto-pequeno text-neutro-texto-secundario">
+                      <EtiquetaEstado estado={p.estado} />
+                      {p.origen === "NEGOCIO" ? <EtiquetaOrigen /> : <span>App</span>}
+                      <span>· {TEXTO_METODO_PAGO[p.metodoPago]}</span>
+                      {admin && <span className="min-w-0 truncate">· {p.cliente}</span>}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <table className="hidden w-full min-w-[60rem] border-collapse text-left md:table">
               <thead className="sticky top-0 z-10">
                 <tr className="border-b border-neutro-borde bg-white texto-etiqueta text-neutro-texto-secundario shadow-[0_1px_0_var(--color-neutro-borde)]">
                   <th className="w-[5.75rem] py-3 pr-4 pl-5 font-medium">Nº</th>
@@ -358,8 +401,8 @@ function Paginacion({ pagina, totalPaginas, tamano, total, onIr }: {
   const visibles = paginasVisibles(pagina, totalPaginas);
   const boton = "flex h-10 min-w-10 items-center justify-center rounded-lg px-2 texto-pequeno tabular-nums focus-visible:outline-2 focus-visible:outline-marca-rojo";
   return (
-    <nav aria-label="Páginas del histórico" className="flex items-center gap-1.5 border-t border-neutro-borde px-5 py-3">
-      <p className="flex-1 texto-pequeno text-neutro-texto-secundario">
+    <nav aria-label="Páginas del histórico" className="flex flex-wrap items-center gap-1.5 border-t border-neutro-borde px-4 py-3 md:px-5">
+      <p className="w-full texto-pequeno md:w-auto md:flex-1 text-neutro-texto-secundario">
         Mostrando {pagina * tamano + 1}–{Math.min((pagina + 1) * tamano, total)} de {total.toLocaleString("es-ES")}
       </p>
       <button type="button" disabled={pagina === 0} onClick={() => onIr(pagina - 1)} aria-label="Página anterior"

@@ -46,7 +46,7 @@ export function VistaIncidencias() {
         titulo="Incidencias de todos los negocios"
         subtitulo={abiertas && plural(abiertas.length, "abierta")}
       />
-      <main className="flex flex-1 flex-col gap-6 px-8 py-7">
+      <main className="flex flex-1 flex-col gap-6 px-4 py-5 md:px-8 md:py-7">
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar incidencias">
           {filtros.map((f) => (
             <Chip key={f.clave} texto={f.texto} seleccionado={filtro.clave === f.clave} onClick={() => setFiltro(f)} />
@@ -61,7 +61,28 @@ export function VistaIncidencias() {
         </div>
 
         <Tarjeta titulo={filtro.titulo}>
-          <div className="overflow-x-auto">
+          {/* Móvil: una fila por incidencia en lugar de la tabla. */}
+          <ul className="flex flex-col md:hidden">
+            {incidencias?.map((inc) => (
+              <li key={inc.id} className="border-b border-neutro-borde last:border-b-0">
+                <button
+                  type="button"
+                  onClick={() => setElegida(inc)}
+                  className="flex w-full cursor-pointer items-start gap-3 py-3 text-left focus-visible:outline-2 focus-visible:outline-marca-rojo"
+                >
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="truncate texto-destacado">{TEXTO_TIPO_INCIDENCIA[inc.tipo]}</span>
+                    <span className="truncate texto-pequeno text-neutro-texto-secundario">
+                      {inc.negocio.nombre} · {codigoCorto(inc.pedido.codigo)} · {TEXTO_ORIGEN_INCIDENCIA[inc.origen]}
+                    </span>
+                    <span className="texto-pequeno text-neutro-texto-secundario">{fechaRelativa(inc.fechaCreacion)}</span>
+                  </span>
+                  <Etiqueta texto={TEXTO_ESTADO_INCIDENCIA[inc.estado]} tono={tonoEstado[inc.estado]} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[51.25rem] border-collapse text-left">
               <thead>
                 <tr className="border-b border-neutro-borde texto-etiqueta text-neutro-texto-secundario">

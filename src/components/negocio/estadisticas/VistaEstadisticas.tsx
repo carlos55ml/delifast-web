@@ -23,7 +23,7 @@ const frenteA = (anterior: string) => (anterior.startsWith("el ") ? `al ${anteri
 /** "de ayer", "de la semana pasada", "del mes pasado" */
 const de = (anterior: string) => (anterior.startsWith("el ") ? `del ${anterior.slice(3)}` : `de ${anterior}`);
 
-const tarjeta = "flex flex-col rounded-2xl bg-white px-6 py-5 shadow-tarjeta";
+const tarjeta = "flex flex-col rounded-2xl bg-white px-4 py-4 shadow-tarjeta md:px-6 md:py-5";
 const ROJO_CLARO = "var(--color-marca-rojo-claro)";
 const SECUNDARIO = "var(--color-neutro-texto-secundario)";
 
@@ -39,7 +39,7 @@ export function VistaEstadisticas() {
   return (
     <>
       <CabeceraNegocio titulo="Estadísticas" subtitulo={e && textoPeriodo(e)} />
-      <main className="flex flex-1 flex-col gap-6 px-8 py-7">
+      <main className="flex flex-1 flex-col gap-6 px-4 py-5 md:px-8 md:py-7">
         <div role="group" aria-label="Periodo" className="flex gap-2">
           {PERIODOS.map((p) => (
             <Chip key={p.valor} texto={p.texto} seleccionado={periodo === p.valor} onClick={() => setPeriodo(p.valor)} />

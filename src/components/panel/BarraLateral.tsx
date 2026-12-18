@@ -2,16 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { Icono, type NombreIcono } from "@/components/ui/Icono";
 import { Logo } from "@/components/ui/Logo";
 import { cerrarSesion } from "@/lib/auth/sesion";
 import { iniciales } from "@/lib/formato";
+import { fijarMenuMovil, useEsMovil, useMenuMovilAbierto } from "./menuMovil";
 import { useUsuario } from "./UsuarioContexto";
 
 export type Seccion = { href: string; texto: string; icono: NombreIcono };
 
-const elemento = "flex h-11 w-full items-center gap-3 rounded-[0.625rem] px-3 py-2.5 texto-normal transition focus-visible:outline-2 focus-visible:outline-marca-rojo";
+const elemento = "flex h-11 w-full shrink-0 items-center gap-3 rounded-[0.625rem] py-2.5 texto-normal transition focus-visible:outline-2 focus-visible:outline-marca-rojo";
 
 /*
  * Barra plegada o expandida: se recuerda en este navegador (localStorage) y es la misma para
@@ -47,15 +48,35 @@ export function BarraLateral({ etiqueta, secciones, descripcionUsuario }: {
   const ruta = usePathname();
   const usuario = useUsuario();
   const inicio = secciones[0]!.href;
-  const plegada = useSyncExternalStore(suscribir, leerPlegada, () => false);
+  const esMovil = useEsMovil();
+  const abiertaMovil = useMenuMovilAbierto();
+  // En el móvil la barra se abre siempre expandida (por encima del contenido); plegar es cosa del escritorio.
+  const plegada = useSyncExternalStore(suscribir, leerPlegada, () => false) && !esMovil;
   const textoOculto = plegada ? "sr-only" : "truncate";
+  const cerrarMovil = () => fijarMenuMovil(false);
+  // Plegada, el icono va centrado y sin relleno lateral: con px-3 solo le quedaban 20 px de ancho y se estrechaba.
+  const relleno = plegada ? "justify-center px-0" : "px-3";
+
+  // Al cambiar de página o pasar a escritorio, el menú del móvil se cierra; Escape también lo cierra.
+  useEffect(() => fijarMenuMovil(false), [ruta, esMovil]);
+  useEffect(() => {
+    if (!abiertaMovil) return;
+    const alPulsar = (e: KeyboardEvent) => e.key === "Escape" && fijarMenuMovil(false);
+    window.addEventListener("keydown", alPulsar);
+    return () => window.removeEventListener("keydown", alPulsar);
+  }, [abiertaMovil]);
 
   return (
+    <>
+    {esMovil && abiertaMovil && (
+      <div aria-hidden onClick={cerrarMovil} className="fixed inset-0 z-40 bg-black/40 md:hidden" />
+    )}
     <nav
       aria-label={etiqueta}
-      className={`sticky top-0 flex h-dvh shrink-0 flex-col gap-1 overflow-hidden border-r border-neutro-borde bg-white pt-6 pb-5 transition-[width] duration-200 ${
-        plegada ? "w-[4.75rem] px-4" : "w-[16.5rem] px-4"
-      }`}
+      id="menu-lateral"
+      className={`fixed inset-y-0 left-0 z-50 flex h-dvh shrink-0 flex-col gap-1 overflow-hidden border-r border-neutro-borde bg-white px-4 pt-6 pb-5 shadow-tarjeta transition-[width,translate] duration-200 md:sticky md:top-0 md:z-auto md:translate-x-0 md:shadow-none ${
+        abiertaMovil ? "translate-x-0" : "-translate-x-full max-md:invisible"
+      } ${plegada ? "w-[4.75rem]" : "w-[16.5rem] max-md:max-w-[85vw]"}`}
     >
       <div className={`flex items-center pb-6 ${plegada ? "justify-center" : "justify-between pl-3"}`}>
         {!plegada && (
@@ -63,6 +84,16 @@ export function BarraLateral({ etiqueta, secciones, descripcionUsuario }: {
             <Logo />
           </Link>
         )}
+        {esMovil ? (
+          <button
+            type="button"
+            onClick={cerrarMovil}
+            aria-label="Cerrar el menú"
+            className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[0.625rem] hover:bg-neutro-fondo focus-visible:outline-2 focus-visible:outline-marca-rojo"
+          >
+            <Icono nombre="cerrar" />
+          </button>
+        ) : (
         <button
           type="button"
           onClick={() => guardarPlegada(!plegada)}
@@ -73,6 +104,7 @@ export function BarraLateral({ etiqueta, secciones, descripcionUsuario }: {
         >
           <Icono nombre={plegada ? "chevron-derecha" : "chevron-izquierda"} />
         </button>
+        )}
       </div>
 
       {secciones.map(({ href, texto, icono }) => {
@@ -83,7 +115,8 @@ export function BarraLateral({ etiqueta, secciones, descripcionUsuario }: {
             href={href}
             aria-current={activa ? "page" : undefined}
             title={plegada ? texto : undefined}
-            className={`${elemento} ${activa ? "bg-marca-rojo-claro font-semibold text-marca-rojo" : "text-neutro-texto-secundario hover:bg-neutro-fondo"}`}
+            onClick={cerrarMovil}
+            className={`${elemento} ${relleno} ${activa ? "bg-marca-rojo-claro font-semibold text-marca-rojo" : "text-neutro-texto-secundario hover:bg-neutro-fondo"}`}
           >
             <Icono nombre={activa ? (`${icono}-activo` as NombreIcono) : icono} />
             <span className={textoOculto}>{texto}</span>
@@ -106,11 +139,12 @@ export function BarraLateral({ etiqueta, secciones, descripcionUsuario }: {
         type="button"
         onClick={cerrarSesion}
         title={plegada ? "Cerrar sesión" : undefined}
-        className={`${elemento} cursor-pointer text-neutro-texto-secundario hover:bg-neutro-fondo`}
+        className={`${elemento} ${relleno} cursor-pointer text-neutro-texto-secundario hover:bg-neutro-fondo`}
       >
         <Icono nombre="cerrar-sesion" />
         <span className={textoOculto}>Cerrar sesión</span>
       </button>
     </nav>
+    </>
   );
 }

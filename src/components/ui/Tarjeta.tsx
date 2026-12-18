@@ -9,7 +9,7 @@ export function Tarjeta({ titulo, subtitulo, accion, children, className = "" }:
   className?: string;
 }) {
   return (
-    <section className={`flex flex-col rounded-2xl bg-white px-6 py-5 shadow-tarjeta ${className}`}>
+    <section className={`flex flex-col rounded-2xl bg-white px-4 py-4 shadow-tarjeta md:px-6 md:py-5 ${className}`}>
       {(titulo || accion) && (
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3">
           <div className="flex flex-col gap-0.5">

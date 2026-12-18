@@ -39,7 +39,7 @@ export function Modal({ titulo, junto, subtitulo, abierto, onCerrar, children, t
       aria-labelledby="modal-titulo"
       className={`m-auto max-w-[calc(100vw-32px)] rounded-[1.25rem] bg-white p-0 text-neutro-texto shadow-tarjeta backdrop:bg-black/40 ${{ normal: "w-[37.5rem]", compacto: "w-[30rem]", medio: "w-[55rem]", ancho: "w-[70rem]" }[tamano]}`}
     >
-      <div className={`flex flex-col ${tamano === "compacto" ? "gap-3.5 px-7 py-6" : "gap-4 px-8 py-7"}`}>
+      <div className={`flex flex-col ${tamano === "compacto" ? "gap-3.5 px-5 py-5 md:px-7 md:py-6" : "gap-4 px-5 py-5 md:px-8 md:py-7"}`}>
         <div className="flex items-center justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-1">
             <div className="flex items-center gap-3">

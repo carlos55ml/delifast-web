@@ -73,7 +73,7 @@ function Contenido({ ambito, id, onCerrar }: { ambito: Ambito; id: number; onCer
       onCerrar={onCerrar}
       tamano="medio"
     >
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,320px)] gap-7">
+      <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,320px)] md:gap-7">
         <div className="flex min-w-0 flex-col gap-3">
           <div className="flex flex-col gap-2.5 rounded-xl bg-neutro-fondo px-4 py-3.5">
             <p className="texto-destacado">{pedido.cliente.nombre}</p>
@@ -112,7 +112,7 @@ function Contenido({ ambito, id, onCerrar }: { ambito: Ambito; id: number; onCer
           {pedido.motivoRechazo && <Fila izquierda="Motivo del rechazo" derecha={pedido.motivoRechazo} pequena />}
         </div>
 
-        <div className="flex min-w-0 flex-col gap-5 border-l border-neutro-borde pl-7">
+        <div className="flex min-w-0 flex-col gap-5 border-t border-neutro-borde pt-5 md:border-t-0 md:border-l md:pt-0 md:pl-7">
           <section aria-labelledby="seguimiento-titulo" className="flex flex-col gap-2.5">
             <h3 id="seguimiento-titulo" className="texto-subtitulo">Seguimiento</h3>
             <ol className="flex flex-col gap-2.5">

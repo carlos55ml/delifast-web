@@ -13,7 +13,7 @@ import { CabeceraNegocio } from "../CabeceraNegocio";
 import { useNegocio } from "../NegocioContexto";
 import { DIAS, ModalHorario, textoFranjas } from "./ModalHorario";
 
-const tarjeta = "flex flex-col rounded-2xl bg-white px-6 py-5 shadow-tarjeta";
+const tarjeta = "flex flex-col rounded-2xl bg-white px-4 py-4 shadow-tarjeta md:px-6 md:py-5";
 
 type Errores = Partial<Record<keyof DatosMiNegocio | "logo", string>>;
 
@@ -26,7 +26,7 @@ export function VistaConfiguracion() {
   return (
     <>
       <CabeceraNegocio titulo="Configuración del negocio" subtitulo="Los cambios se ven al momento en la app de clientes" />
-      <main className="flex flex-1 flex-col gap-6 px-8 py-7 lg:flex-row lg:items-stretch">
+      <main className="flex flex-1 flex-col gap-6 px-4 py-5 md:px-8 md:py-7 lg:flex-row lg:items-stretch">
         {!negocio ? (
           <EstadoTabla onReintentar={recargar}>Cargando los datos del negocio…</EstadoTabla>
         ) : (
