@@ -11,6 +11,7 @@ import { TEXTO_ESTADO_PEDIDO, refPedido, fechaLarga, plural } from "@/lib/format
 import { escucharPedidosNegocio } from "@/lib/tiempoReal";
 import { useConsulta } from "@/lib/useConsulta";
 import { CabeceraNegocio } from "../CabeceraNegocio";
+import { useIncidencias } from "../IncidenciasContexto";
 import { useNegocio } from "../NegocioContexto";
 import { ModalAsignarRepartidor } from "./ModalAsignarRepartidor";
 import { ModalNuevoPedido } from "./ModalNuevoPedido";
@@ -27,13 +28,14 @@ const COLUMNAS: { estado: EstadoPedido; vacia: string }[] = [
 /** Un pedido RECIBIDO de hace menos de esto, aún sin abrir, sale como "Nuevo". */
 const NUEVO_MS = 5 * 60_000;
 /** Red de seguridad por si se corta el WebSocket de Realtime. */
-const RECARGA_MS = 60_000;
+const RECARGA_MS = 30_000;
 
 /** N01 / N01b / N01c: tablero de pedidos en tiempo real (RF-14, RF-15, RF-16, RF-20) y "+ Nuevo pedido" (N09, RF-32). */
 export function VistaPedidos() {
   const hoy = useFechaDeHoy();
   const { negocio, recargar: recargarNegocio } = useNegocio();
   const { datos: pedidos, error, cargando, recargar, fijar } = useConsulta(() => datos(api.GET("/negocio/pedidos")), []);
+  const { abiertaPorPedido, recargar: recargarIncidencias } = useIncidencias();
 
   const [abierto, setAbierto] = useState<number>();
   const [asignando, setAsignando] = useState<number>();
@@ -43,20 +45,26 @@ export function VistaPedidos() {
   const [anuncio, setAnuncio] = useState("");
   const { nuevos, quitarNuevo } = usePedidosNuevos(pedidos, hoy, setAnuncio);
 
-  // Realtime: cualquier cambio en los pedidos del negocio vuelve a cargar el tablero.
+  // Realtime: cualquier cambio en los pedidos del negocio (también los del repartidor: En reparto →
+  // Entregado) vuelve a cargar el tablero. Si el WebSocket falla, la recarga periódica y la de volver
+  // a la pestaña lo mantienen al día.
   const negocioId = negocio?.id;
   useEffect(() => {
     if (negocioId === undefined) return;
     const dejar = escucharPedidosNegocio(negocioId, () => {
       recargar();
       recargarNegocio();
+      recargarIncidencias();
     });
     const intervalo = setInterval(recargar, RECARGA_MS);
+    const alVolver = () => document.visibilityState === "visible" && recargar();
+    document.addEventListener("visibilitychange", alVolver);
     return () => {
       dejar();
       clearInterval(intervalo);
+      document.removeEventListener("visibilitychange", alVolver);
     };
-  }, [negocioId, recargar, recargarNegocio]);
+  }, [negocioId, recargar, recargarNegocio, recargarIncidencias]);
 
   /** Sustituye el pedido devuelto por la API en el tablero (o lo quita si ya no está activo). */
   function actualizar(pedido: PedidoNegocio) {
@@ -124,6 +132,7 @@ export function VistaPedidos() {
                         key={pedido.id}
                         pedido={pedido}
                         nuevo={nuevos.has(pedido.id)}
+                        incidencia={abiertaPorPedido.get(pedido.id)}
                         ocupado={ocupado === pedido.id}
                         onAbrir={() => abrir(pedido.id)}
                         accion={

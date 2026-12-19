@@ -22,22 +22,17 @@ export function escucharPedidosNegocio(
       if (!cancelado) cancelar = escucharPedidosSimulados(() => alCambiar({ tipo: "INSERT" }));
     });
   } else if (config.supabaseUrl) {
-    import("@/lib/supabase/client").then(({ createClient }) => {
-      if (cancelado) return;
-      const supabase = createClient();
-      const canal = supabase
-        .channel(`pedidos-negocio-${negocioId}`)
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "pedidos", filter: `negocio_id=eq.${negocioId}` },
-          (payload) => {
-            const fila = (payload.new ?? payload.old) as { id?: number } | undefined;
-            alCambiar({ tipo: payload.eventType, pedidoId: fila?.id });
-          },
-        )
-        .subscribe();
-      cancelar = () => void supabase.removeChannel(canal);
-    });
+    void suscribir(
+      `pedidos-negocio-${negocioId}`,
+      { event: "*", schema: "public", table: "pedidos", filter: `negocio_id=eq.${negocioId}` },
+      (payload) => {
+        const fila = (payload.new ?? payload.old) as { id?: number } | undefined;
+        alCambiar({ tipo: payload.eventType, pedidoId: fila?.id });
+      },
+      // Al (re)conectar puede haberse perdido algún cambio: se recarga igualmente.
+      () => alCambiar({ tipo: "UPDATE" }),
+      () => cancelado,
+    ).then((c) => (cancelado ? c() : (cancelar = c)));
   }
 
   return () => {
@@ -54,17 +49,53 @@ export function escucharRepartos(repartidorId: string, alCambiar: () => void): (
   if (config.apiMock || !config.supabaseUrl) return () => {};
   let cancelado = false;
   let cancelar = () => {};
-  import("@/lib/supabase/client").then(({ createClient }) => {
-    if (cancelado) return;
-    const supabase = createClient();
-    const canal = supabase
-      .channel(`repartos-${repartidorId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "repartos", filter: `repartidor_id=eq.${repartidorId}` }, () => alCambiar())
-      .subscribe();
-    cancelar = () => void supabase.removeChannel(canal);
-  });
+  void suscribir(
+    `repartos-${repartidorId}`,
+    { event: "*", schema: "public", table: "repartos", filter: `repartidor_id=eq.${repartidorId}` },
+    () => alCambiar(),
+    () => alCambiar(),
+    () => cancelado,
+  ).then((c) => (cancelado ? c() : (cancelar = c)));
   return () => {
     cancelado = true;
     cancelar();
   };
+}
+
+type Filtro = { event: "*"; schema: string; table: string; filter: string };
+type Cambio = { eventType: "INSERT" | "UPDATE" | "DELETE"; new: unknown; old: unknown };
+
+/**
+ * Se une a un canal de `postgres_changes` con el token de la sesión ya puesto. Realtime aplica
+ * RLS con el JWT que llega al unirse: si el canal se une antes de que el cliente haya leído la
+ * sesión de las cookies, entra como `anon` y las políticas no dejan pasar ningún cambio (el tablero
+ * solo se actualizaba con la recarga periódica). Por eso se espera a `realtime.setAuth()`.
+ * `alConectar` se llama cada vez que el canal queda suscrito (también tras una reconexión).
+ * Devuelve la función para salir del canal.
+ */
+async function suscribir(
+  nombre: string,
+  filtro: Filtro,
+  alCambiar: (payload: Cambio) => void,
+  alConectar: () => void,
+  cancelado: () => boolean,
+): Promise<() => void> {
+  const { createClient } = await import("@/lib/supabase/client");
+  const supabase = createClient();
+  await supabase.auth.getSession();
+  await supabase.realtime.setAuth();
+  if (cancelado()) return () => {};
+  let conectadoAntes = false;
+  const canal = supabase
+    .channel(nombre)
+    .on("postgres_changes", filtro, (payload) => alCambiar(payload as Cambio))
+    .subscribe((estado, error) => {
+      if (estado === "SUBSCRIBED") {
+        if (conectadoAntes) alConectar();
+        conectadoAntes = true;
+      } else if (estado === "CHANNEL_ERROR" || estado === "TIMED_OUT") {
+        console.warn(`Realtime ${nombre}: ${estado}`, error);
+      }
+    });
+  return () => void supabase.removeChannel(canal);
 }

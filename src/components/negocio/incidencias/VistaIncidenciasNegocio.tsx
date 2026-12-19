@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import { Boton } from "@/components/ui/Boton";
 import { Chip } from "@/components/ui/Chip";
@@ -9,8 +10,8 @@ import { EstadoTabla } from "@/components/ui/Tarjeta";
 import { api, datos } from "@/lib/api/client";
 import type { EstadoIncidencia, IncidenciaNegocio } from "@/lib/api/tipos";
 import { TEXTO_ESTADO_INCIDENCIA, TEXTO_TIPO_INCIDENCIA, refPedido, euros, fechaRelativa, hora } from "@/lib/formato";
-import { useConsulta } from "@/lib/useConsulta";
 import { CabeceraNegocio } from "../CabeceraNegocio";
+import { useIncidencias } from "../IncidenciasContexto";
 
 const FILTROS: { texto: string; estados: EstadoIncidencia[] }[] = [
   { texto: "Abiertas", estados: ["ABIERTA", "RESPONDIDA"] },
@@ -21,12 +22,18 @@ const tonoEstado = { ABIERTA: "aviso", RESPONDIDA: "aviso", RESUELTA: "exito" } 
 const tarjeta = "flex flex-col rounded-2xl bg-white px-4 py-4 shadow-tarjeta md:px-6 md:py-5";
 const esHoy = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
 
-/** N05 Incidencias: lista filtrable y detalle para responder y resolver (RF-21). */
+/**
+ * N05 Incidencias: lista filtrable y detalle para responder y resolver (RF-21). La lista llega del
+ * proveedor del panel, que la recarga sola: las nuevas aparecen sin salir de la página y las que
+ * llegaron desde la última visita salen como "Nueva". `?incidencia=` abre una ya elegida (desde el
+ * aviso de un pedido en el tablero).
+ */
 export function VistaIncidenciasNegocio() {
+  const pedida = Number(useSearchParams().get("incidencia")) || undefined;
   const [filtro, setFiltro] = useState(0);
-  // Se piden todas una vez y se filtran aquí: así el subtítulo cuenta abiertas y resueltas.
-  const { datos: incidencias, error, recargar, fijar } = useConsulta(() => datos(api.GET("/negocio/incidencias")), []);
-  const [elegidaId, setElegidaId] = useState<number>();
+  // Se piden todas y se filtran aquí: así el subtítulo cuenta abiertas y resueltas.
+  const { incidencias, error, recargar, fijar, vistaAlEntrar } = useIncidencias();
+  const [elegidaId, setElegidaId] = useState<number | undefined>(pedida);
   const detalle = useRef<HTMLElement>(null);
   /** En pantallas estrechas el detalle queda debajo de la lista: se baja hasta él al elegir. */
   function elegir(id: number) {
@@ -75,7 +82,12 @@ export function VistaIncidenciasNegocio() {
                         }`}
                       >
                         <span className="flex items-center justify-between gap-2">
-                          <span className="texto-destacado">{TEXTO_TIPO_INCIDENCIA[inc.tipo]}</span>
+                          <span className="flex items-center gap-2 texto-destacado">
+                            {TEXTO_TIPO_INCIDENCIA[inc.tipo]}
+                            {inc.id > vistaAlEntrar && inc.estado !== "RESUELTA" && (
+                              <span className="rounded-full bg-marca-rojo px-2 py-0.5 texto-etiqueta text-white">Nueva</span>
+                            )}
+                          </span>
                           <Etiqueta texto={TEXTO_ESTADO_INCIDENCIA[inc.estado]} tono={tonoEstado[inc.estado]} />
                         </span>
                         <span className="texto-pequeno text-neutro-texto-secundario">

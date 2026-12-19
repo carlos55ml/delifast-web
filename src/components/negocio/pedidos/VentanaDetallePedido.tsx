@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Boton } from "@/components/ui/Boton";
 import { Chip } from "@/components/ui/Chip";
@@ -9,7 +10,8 @@ import { Icono } from "@/components/ui/Icono";
 import { Modal } from "@/components/ui/Modal";
 import { api, datos } from "@/lib/api/client";
 import type { PedidoNegocio } from "@/lib/api/tipos";
-import { TEXTO_ESTADO_PEDIDO, TEXTO_METODO_PAGO, refPedido, euros, hora } from "@/lib/formato";
+import { TEXTO_ESTADO_PEDIDO, TEXTO_METODO_PAGO, TEXTO_TIPO_INCIDENCIA, refPedido, euros, hora } from "@/lib/formato";
+import { useIncidencias } from "../IncidenciasContexto";
 
 const TIEMPOS = [15, 25, 35, 45];
 
@@ -47,6 +49,7 @@ function Contenido({ pedido, ocupado, onCerrar, onAccion, onAsignar }: Parameter
   };
   const listo = () => onAccion(id, () => datos(api.POST("/pedidos/{id}/listo", ruta)));
   const delNegocio = pedido.origen === "NEGOCIO";
+  const incidencia = useIncidencias().abiertaPorPedido.get(id);
 
   return (
     <Modal
@@ -61,6 +64,20 @@ function Contenido({ pedido, ocupado, onCerrar, onAccion, onAsignar }: Parameter
     >
       <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] md:gap-7">
         <div className="flex min-w-0 flex-col gap-3">
+          {incidencia && (
+            <Link
+              href={`/negocio/incidencias?incidencia=${incidencia.id}`}
+              className="flex items-start gap-2.5 rounded-xl bg-marca-rojo-claro px-4 py-3 texto-normal hover:underline focus-visible:outline-2 focus-visible:outline-marca-rojo"
+            >
+              <Icono nombre="incidencia" />
+              <span className="min-w-0">
+                <span className="font-semibold text-marca-rojo">Incidencia abierta: {TEXTO_TIPO_INCIDENCIA[incidencia.tipo]}</span>
+                <span className="block texto-pequeno text-neutro-texto-secundario">
+                  {incidencia.origen === "REPARTIDOR" ? "Repartidor" : "Cliente"} {incidencia.autor.nombre} a las {hora(incidencia.fechaCreacion)} · Ver y responder
+                </span>
+              </span>
+            </Link>
+          )}
           <div className="flex flex-col gap-2.5 rounded-xl bg-neutro-fondo px-4 py-3.5">
             <p className="texto-destacado">{pedido.cliente.nombre}</p>
             <p className="flex items-center gap-2.5 texto-normal">

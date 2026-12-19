@@ -1,15 +1,19 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Cabecera } from "@/components/panel/Cabecera";
 import { Boton } from "@/components/ui/Boton";
+import { Icono } from "@/components/ui/Icono";
 import { Interruptor } from "@/components/ui/Interruptor";
 import { api, datos } from "@/lib/api/client";
+import { useIncidencias } from "./IncidenciasContexto";
 import { useNegocio } from "./NegocioContexto";
 
 /**
  * "Cabecera web" con "Mostrar abierto": el interruptor abre o cierra el negocio a mano (RF-18).
  * Con `onNuevoPedido` ("Mostrar nuevo pedido", N01) añade el botón que abre N09 (RF-32).
+ * La campana lleva a N05 y muestra un punto rojo si hay incidencias abiertas sin ver.
  */
 export function CabeceraNegocio({ titulo, subtitulo, onNuevoPedido }: { titulo: string; subtitulo?: string; onNuevoPedido?: () => void }) {
   return (
@@ -22,7 +26,27 @@ export function CabeceraNegocio({ titulo, subtitulo, onNuevoPedido }: { titulo: 
           <InterruptorAbierto />
         </>
       }
+      campana={<CampanaIncidencias />}
     />
+  );
+}
+
+/** Campana de la cabecera del negocio: enlace a N05 con punto rojo si hay incidencias abiertas sin ver. */
+export function CampanaIncidencias() {
+  const { sinVer } = useIncidencias();
+  const texto = sinVer ? `Incidencias: ${sinVer} ${sinVer === 1 ? "nueva" : "nuevas"}` : "Incidencias";
+  return (
+    <Link
+      href="/negocio/incidencias"
+      aria-label={texto}
+      title={texto}
+      className="relative -m-2 flex size-10 items-center justify-center rounded-[0.625rem] hover:bg-neutro-fondo focus-visible:outline-2 focus-visible:outline-marca-rojo"
+    >
+      <Icono nombre="campana" />
+      {sinVer > 0 && (
+        <span aria-hidden className="absolute top-1.5 right-1.5 size-2.5 animate-pulse rounded-full bg-marca-rojo ring-2 ring-white" />
+      )}
+    </Link>
   );
 }
 

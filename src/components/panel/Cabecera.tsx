@@ -8,10 +8,11 @@ import { useUsuario } from "./UsuarioContexto";
 
 /**
  * "Cabecera web" de Figma. `acciones` va antes de la campana (el interruptor "Abierto" del negocio).
+ * `campana` sustituye al icono decorativo (en el negocio, enlace a incidencias con punto rojo).
  * En el móvil: botón de menú a la izquierda, título y subtítulo en una línea cada uno, solo el
  * avatar a la derecha y las acciones en una segunda fila a lo ancho.
  */
-export function Cabecera({ titulo, subtitulo, acciones }: { titulo: string; subtitulo?: string; acciones?: ReactNode }) {
+export function Cabecera({ titulo, subtitulo, acciones, campana }: { titulo: string; subtitulo?: string; acciones?: ReactNode; campana?: ReactNode }) {
   const usuario = useUsuario();
   const menuAbierto = useMenuMovilAbierto();
   return (
@@ -38,7 +39,7 @@ export function Cabecera({ titulo, subtitulo, acciones }: { titulo: string; subt
         </div>
       )}
       <div className="flex shrink-0 items-center gap-3 md:gap-5">
-        <Icono nombre="campana" />
+        {campana ?? <Icono nombre="campana" />}
         <div className="flex items-center gap-2.5" title={usuario?.nombre}>
           <span className="flex size-9 items-center justify-center rounded-full bg-marca-rojo-claro texto-destacado text-marca-rojo" aria-hidden>
             {usuario ? iniciales(usuario.nombre) : ""}

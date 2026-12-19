@@ -7,7 +7,7 @@ import type {
 import { incidencias, localidades, negocios, perfilAdmin, repartidoresEnRuta } from "./datos";
 import { estadisticasSimuladas } from "./estadisticas";
 import { aDetalle, aFila, csv, filtrar, resumir, todosLosPedidos } from "./historico";
-import { carta, crearPedido, empleados, incidenciasNegocio, miNegocio, pedidos, perfilNegocio, perfilRepartidor, repartidores } from "./datosNegocio";
+import { carta, crearPedido, empleados, incidenciasNegocio, miNegocio, pedidos, perfilNegocio, perfilRepartidor, programarIncidenciaSimulada, repartidores } from "./datosNegocio";
 
 /**
  * Simulador de la API (estilo MSW): responde en el navegador a las rutas del contrato
@@ -447,6 +447,7 @@ export async function responderSimulado(request: Request, schemaPath: string): P
     }
 
     case "GET /negocio/incidencias": {
+      programarIncidenciaSimulada();
       const estados = url.searchParams.getAll("estado");
       return json(incidenciasNegocio.filter((i) => estados.length === 0 || estados.includes(i.estado)).sort(porFechaDesc));
     }

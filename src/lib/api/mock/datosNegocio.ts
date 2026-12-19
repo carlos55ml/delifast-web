@@ -246,3 +246,24 @@ export const incidenciasNegocio: IncidenciaNegocio[] = [
     pedido: { id: 1027, codigo: codigoPedido(pepe.id, 1027), numero: 1027, total: 21.9, metodoPago: "TARJETA", cliente: { nombre: "Elena Vega", telefono: "699 410 822" } },
   },
 ];
+
+/**
+ * Incidencia que el repartidor "comunica" a los 40 s de abrir el panel (simulador): sirve para ver
+ * el aviso sonoro, el punto rojo de la campana y el icono en la tarjeta del pedido en reparto.
+ */
+let incidenciaProgramada = false;
+export function programarIncidenciaSimulada() {
+  if (incidenciaProgramada) return;
+  incidenciaProgramada = true;
+  setTimeout(() => {
+    const pedido = pedidos.find((p) => p.estado === "EN_REPARTO" && p.reparto);
+    if (!pedido) return;
+    incidenciasNegocio.push({
+      id: Math.max(0, ...incidenciasNegocio.map((i) => i.id)) + 1,
+      tipo: "DIRECCION_INCORRECTA", estado: "ABIERTA", origen: "REPARTIDOR",
+      descripcion: "En el número 41 no hay portal; el cliente no coge el teléfono.", respuesta: null,
+      fechaCreacion: new Date().toISOString(), fechaResolucion: null, autor: { nombre: pedido.reparto!.repartidor.nombre },
+      pedido: { id: pedido.id, codigo: pedido.codigo, numero: pedido.numero, total: pedido.total, metodoPago: pedido.metodoPago, cliente: { nombre: pedido.cliente.nombre, telefono: pedido.telefonoContacto } },
+    });
+  }, 40_000);
+}
