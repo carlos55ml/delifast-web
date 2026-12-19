@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { CampanaIncidencias } from "@/components/negocio/CabeceraNegocio";
 import { Cabecera, useFechaDeHoy } from "@/components/panel/Cabecera";
 import { Boton } from "@/components/ui/Boton";
 import { EtiquetaEstado } from "@/components/ui/EtiquetaEstado";
@@ -10,7 +11,7 @@ import { TarjetaKpi } from "@/components/ui/TarjetaKpi";
 import { EstadoTabla } from "@/components/ui/Tarjeta";
 import { api, datos } from "@/lib/api/client";
 import type { OrdenHistorico, PaginaPedidos, PedidoHistorico } from "@/lib/api/tipos";
-import { TEXTO_ESTADO_PEDIDO, TEXTO_METODO_PAGO, refPedido, euros, fechaHoraCorta, plural } from "@/lib/formato";
+import { TEXTO_ESTADO_PEDIDO, TEXTO_METODO_PAGO, refPedido, euros, fechaHoraCorta, hora, plural } from "@/lib/formato";
 import { useConsulta } from "@/lib/useConsulta";
 import { type Ambito, type Filtros, SOLO_ACEPTADOS, diaCorto, filtrosIniciales, parametros } from "./filtros";
 import { ModalExportar } from "./ModalExportar";
@@ -60,6 +61,12 @@ export function VistaHistorico({ ambito, negocioInicial = "" }: {
       : datos(api.GET("/negocio/historico", { params: { query } }));
   }, [filtrosConsulta, ambito, orden, pagina]);
 
+  // "Actualizar" vuelve a pedir la página actual con los mismos filtros, orden y página: la lista y
+  // las cifras de arriba salen de la misma respuesta, así que se actualizan juntas.
+  const [actualizadoA, setActualizadoA] = useState<string>();
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- hora de la última respuesta, solo en el navegador
+  useEffect(() => { if (resultado) setActualizadoA(new Date().toISOString()); }, [resultado]);
+
   const { datos: repartidores } = useConsulta(async () => (admin ? [] : datos(api.GET("/negocio/repartidores"))), [admin]);
   const { datos: negocios } = useConsulta(async () => (admin ? datos(api.GET("/admin/negocios")) : []), [admin]);
   const { datos: localidades } = useConsulta(async () => (admin ? datos(api.GET("/localidades")) : []), [admin]);
@@ -96,6 +103,7 @@ export function VistaHistorico({ ambito, negocioInicial = "" }: {
       <Cabecera
         titulo="Histórico de pedidos"
         subtitulo={admin ? "Todos los negocios de DeliFast" : "Todos los pedidos del negocio, con filtros y exportación"}
+        campana={admin ? undefined : <CampanaIncidencias />}
       />
       {/* Solo se desplaza la lista de pedidos: filtros, cifras y acciones quedan fijos arriba. */}
       {/* En el móvil se desplaza la página entera: no hay alto para dejar fijos filtros y cifras. */}
@@ -183,9 +191,15 @@ export function VistaHistorico({ ambito, negocioInicial = "" }: {
         <div className="flex shrink-0 flex-wrap items-center gap-3 md:flex-nowrap">
           <p role="status" className="w-full texto-pequeno md:w-auto md:flex-1 text-neutro-texto-secundario">
             {resultado
-              ? `${plural(total, "pedido encontrado", "pedidos encontrados")} · ${TEXTO_ORDEN[orden]}${filtros?.desde || filtros?.hasta ? ` · ${rango(filtros)}` : ""}`
+              ? `${plural(total, "pedido encontrado", "pedidos encontrados")} · ${TEXTO_ORDEN[orden]}${filtros?.desde || filtros?.hasta ? ` · ${rango(filtros)}` : ""}${actualizadoA ? ` · Actualizado a las ${hora(actualizadoA)}` : ""}`
               : "Cargando…"}
           </p>
+          <Boton tipo="fantasma" onClick={recargar} disabled={!filtros || cargando} aria-label="Actualizar la lista y las cifras" title="Actualizar la lista y las cifras sin cambiar los filtros" className="gap-2 max-md:flex-1">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden className={`size-[1.125rem] ${cargando && resultado ? "animate-spin" : ""}`}>
+              <path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4.5h-4.5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            {cargando && resultado ? "Actualizando…" : "Actualizar"}
+          </Boton>
           <Boton tipo="fantasma" onClick={limpiar} className="max-md:flex-1">Limpiar filtros</Boton>
           <Boton tipo="secundario" disabled={!resultado || total === 0} onClick={() => setExportando(true)} className="gap-2 max-md:flex-1">
             {/* eslint-disable-next-line @next/next/no-img-element -- icono SVG de Figma */}
