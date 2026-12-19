@@ -6,7 +6,7 @@ import { Modal } from "@/components/ui/Modal";
 import { EstadoTabla } from "@/components/ui/Tarjeta";
 import { ErrorApi, api, datos } from "@/lib/api/client";
 import type { PedidoNegocio, RepartidorNegocio } from "@/lib/api/tipos";
-import { codigoCorto, iniciales } from "@/lib/formato";
+import { refPedido, iniciales } from "@/lib/formato";
 import { useConsulta } from "@/lib/useConsulta";
 
 /**
@@ -58,7 +58,7 @@ function Contenido({ pedido, onCerrar, onAsignado }: { pedido: PedidoNegocio; on
   return (
     <>
       <p className="texto-pequeno text-neutro-texto-secundario">
-        Pedido {codigoCorto(pedido.codigo)} · {pedido.cliente.nombre} · {pedido.direccionEntrega.replace(/ · [^·]+$/, "")}
+        Pedido {refPedido(pedido)} · {pedido.cliente.nombre} · {pedido.direccionEntrega.replace(/ · [^·]+$/, "")}
       </p>
 
       {error && !repartidores && <EstadoTabla error onReintentar={recargar}>No se han podido cargar los repartidores.</EstadoTabla>}

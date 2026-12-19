@@ -7,7 +7,7 @@ import { EstadoTabla } from "@/components/ui/Tarjeta";
 import { ErrorApi, api, datos } from "@/lib/api/client";
 import type { EstadoPedido, PedidoNegocio } from "@/lib/api/tipos";
 import { sonarAvisoPedido } from "@/lib/avisoSonoro";
-import { TEXTO_ESTADO_PEDIDO, codigoCorto, fechaLarga, plural } from "@/lib/formato";
+import { TEXTO_ESTADO_PEDIDO, refPedido, fechaLarga, plural } from "@/lib/formato";
 import { escucharPedidosNegocio } from "@/lib/tiempoReal";
 import { useConsulta } from "@/lib/useConsulta";
 import { CabeceraNegocio } from "../CabeceraNegocio";
@@ -165,7 +165,7 @@ export function VistaPedidos() {
           // N01c: el pedido aparece ya en Preparando con la etiqueta "Teléfono".
           fijar((lista = []) => [...lista.filter((p) => p.id !== pedido.id), pedido]);
           setCreando(false);
-          setAnuncio(`Pedido ${codigoCorto(pedido.codigo)} de ${pedido.cliente.nombre} creado en preparación`);
+          setAnuncio(`Pedido ${refPedido(pedido)} de ${pedido.cliente.nombre} creado en preparación`);
           recargarNegocio();
         }}
       />
@@ -206,7 +206,7 @@ function usePedidosNuevos(pedidos: PedidoNegocio[] | undefined, hoy: Date | unde
       if (llegados.length) {
         setNuevos((n) => new Set([...n, ...llegados.map((p) => p.id)]));
         sonarAvisoPedido();
-        anunciar(llegados.map((p) => `Nuevo pedido ${codigoCorto(p.codigo)} de ${p.cliente.nombre}`).join(". "));
+        anunciar(llegados.map((p) => `Nuevo pedido ${refPedido(p)} de ${p.cliente.nombre}`).join(". "));
       }
     }
     conocidos.current = new Set(pedidos.map((p) => p.id));

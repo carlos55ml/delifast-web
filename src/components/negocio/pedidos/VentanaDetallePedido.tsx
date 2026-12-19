@@ -9,7 +9,7 @@ import { Icono } from "@/components/ui/Icono";
 import { Modal } from "@/components/ui/Modal";
 import { api, datos } from "@/lib/api/client";
 import type { PedidoNegocio } from "@/lib/api/tipos";
-import { TEXTO_ESTADO_PEDIDO, TEXTO_METODO_PAGO, codigoCorto, euros, hora } from "@/lib/formato";
+import { TEXTO_ESTADO_PEDIDO, TEXTO_METODO_PAGO, refPedido, euros, hora } from "@/lib/formato";
 
 const TIEMPOS = [15, 25, 35, 45];
 
@@ -50,7 +50,7 @@ function Contenido({ pedido, ocupado, onCerrar, onAccion, onAsignar }: Parameter
 
   return (
     <Modal
-      titulo={`Pedido ${codigoCorto(pedido.codigo)}`}
+      titulo={`Pedido ${refPedido(pedido)}`}
       junto={<span className="flex items-center gap-2">{delNegocio && <EtiquetaOrigen />}<EtiquetaEstado estado={pedido.estado} /></span>}
       subtitulo={delNegocio
         ? `Creado${pedido.creadoPor ? ` por ${pedido.creadoPor}` : ""} a las ${hora(pedido.fechaCreacion)}`

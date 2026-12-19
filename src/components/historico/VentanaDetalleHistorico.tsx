@@ -12,7 +12,7 @@ import { api, datos } from "@/lib/api/client";
 import type { EstadoPedido, PedidoHistoricoDetalle } from "@/lib/api/tipos";
 import {
   TEXTO_ESTADO_INCIDENCIA, TEXTO_ESTADO_PEDIDO, TEXTO_METODO_PAGO, TEXTO_ORIGEN_INCIDENCIA, TEXTO_TIPO_INCIDENCIA,
-  codigoCorto, euros, fechaHoraCorta, hora,
+  refPedido, euros, fechaHoraCorta, hora,
 } from "@/lib/formato";
 import { useConsulta } from "@/lib/useConsulta";
 import { type Ambito, diaIso } from "./filtros";
@@ -66,7 +66,7 @@ function Contenido({ ambito, id, onCerrar }: { ambito: Ambito; id: number; onCer
 
   return (
     <Modal
-      titulo={`Pedido ${codigoCorto(pedido.codigo)}`}
+      titulo={`Pedido ${refPedido(pedido, ambito === "admin")}`}
       junto={<span className="flex items-center gap-2">{delNegocio && <EtiquetaOrigen />}<EtiquetaEstado estado={pedido.estado} /></span>}
       subtitulo={subtitulo}
       abierto

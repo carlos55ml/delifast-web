@@ -3,7 +3,7 @@ import { EtiquetaEstado } from "@/components/ui/EtiquetaEstado";
 import { EtiquetaOrigen } from "@/components/ui/EtiquetaOrigen";
 import { Icono } from "@/components/ui/Icono";
 import type { RepartoRepartidor } from "@/lib/api/tipos";
-import { codigoCorto, euros, hora } from "@/lib/formato";
+import { refPedido, euros, hora } from "@/lib/formato";
 
 /** "Tarjeta reparto" de Figma (R01, R05): toda la tarjeta abre el detalle. "Por teléfono" añade la etiqueta en su propia fila. */
 export function TarjetaReparto({ reparto: r }: { reparto: RepartoRepartidor }) {
@@ -15,7 +15,7 @@ export function TarjetaReparto({ reparto: r }: { reparto: RepartoRepartidor }) {
       className="flex w-full flex-col gap-3 rounded-2xl bg-white p-4 drop-shadow-[0_4px_8px_rgba(0,0,0,0.08)] focus-visible:outline-2 focus-visible:outline-marca-rojo"
     >
       <span className="flex items-center justify-between gap-2">
-        <span className="truncate texto-destacado">Pedido {codigoCorto(r.pedido.codigo)} · {r.pedido.cliente.nombre}</span>
+        <span className="truncate texto-destacado">Pedido {refPedido(r.pedido)} · {r.pedido.cliente.nombre}</span>
         <EtiquetaEstado estado={r.estado} />
       </span>
       {r.pedido.origen === "NEGOCIO" && (

@@ -2,7 +2,7 @@ import { Boton } from "@/components/ui/Boton";
 import { EtiquetaOrigen } from "@/components/ui/EtiquetaOrigen";
 import { Icono } from "@/components/ui/Icono";
 import type { PedidoNegocio } from "@/lib/api/tipos";
-import { TEXTO_METODO_PAGO, codigoCorto, euros, hora, resumenLineas } from "@/lib/formato";
+import { TEXTO_METODO_PAGO, refPedido, euros, hora, resumenLineas } from "@/lib/formato";
 
 /**
  * "Tarjeta pedido" de Figma. Los pedidos creados por el negocio llevan la etiqueta "Teléfono" (RF-32). `nuevo` resalta un pedido recién llegado (borde rojo e insignia).
@@ -19,7 +19,7 @@ export function TarjetaPedido({ pedido, nuevo, accion, ocupado, onAbrir }: {
   return (
     <article
       onClick={onAbrir}
-      aria-label={`Pedido ${codigoCorto(pedido.codigo)} de ${pedido.cliente.nombre}${nuevo ? ", nuevo" : ""}`}
+      aria-label={`Pedido ${refPedido(pedido)} de ${pedido.cliente.nombre}${nuevo ? ", nuevo" : ""}`}
       className={`flex w-full cursor-pointer flex-col gap-2.5 rounded-[0.875rem] bg-white p-4 drop-shadow-[0_4px_8px_rgba(0,0,0,0.08)] transition hover:drop-shadow-[0_6px_12px_rgba(0,0,0,0.12)] ${
         nuevo ? "border-2 border-marca-rojo p-[0.875rem]" : ""
       }`}
@@ -27,7 +27,7 @@ export function TarjetaPedido({ pedido, nuevo, accion, ocupado, onAbrir }: {
       <div className="flex items-center justify-between gap-2">
         {/* Botón real para el teclado y los lectores de pantalla; el clic en la tarjeta es un atajo. */}
         <button type="button" onClick={(e) => { e.stopPropagation(); onAbrir(); }} className="cursor-pointer rounded texto-destacado focus-visible:outline-2 focus-visible:outline-marca-rojo">
-          {codigoCorto(pedido.codigo)}
+          {refPedido(pedido)}
         </button>
         <div className="flex items-center gap-2">
           {nuevo && <span className="rounded-full bg-marca-rojo px-2 py-0.5 texto-etiqueta text-white">Nuevo</span>}

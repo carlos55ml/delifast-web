@@ -10,7 +10,7 @@ import { TarjetaKpi } from "@/components/ui/TarjetaKpi";
 import { EstadoTabla } from "@/components/ui/Tarjeta";
 import { api, datos } from "@/lib/api/client";
 import type { OrdenHistorico, PaginaPedidos, PedidoHistorico } from "@/lib/api/tipos";
-import { TEXTO_ESTADO_PEDIDO, TEXTO_METODO_PAGO, codigoCorto, euros, fechaHoraCorta, plural } from "@/lib/formato";
+import { TEXTO_ESTADO_PEDIDO, TEXTO_METODO_PAGO, refPedido, euros, fechaHoraCorta, plural } from "@/lib/formato";
 import { useConsulta } from "@/lib/useConsulta";
 import { type Ambito, type Filtros, SOLO_ACEPTADOS, diaCorto, filtrosIniciales, parametros } from "./filtros";
 import { ModalExportar } from "./ModalExportar";
@@ -206,7 +206,7 @@ export function VistaHistorico({ ambito, negocioInicial = "" }: {
                   <button type="button" onClick={() => setDetalleId(p.id)}
                     className="flex w-full cursor-pointer flex-col gap-1.5 px-4 py-3 text-left hover:bg-marca-rojo-claro/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-marca-rojo">
                     <span className="flex items-center gap-2">
-                      <span className="texto-destacado tabular-nums" title={p.codigo}>{codigoCorto(p.codigo)}</span>
+                      <span className="texto-destacado tabular-nums" title={p.codigo}>{refPedido(p, admin)}</span>
                       <time dateTime={p.fechaCreacion} className="flex-1 texto-pequeno text-neutro-texto-secundario tabular-nums">{fechaHoraCorta(p.fechaCreacion)}</time>
                       <span className="texto-destacado tabular-nums">{euros(p.total)}</span>
                     </span>
@@ -226,7 +226,7 @@ export function VistaHistorico({ ambito, negocioInicial = "" }: {
             <table className="hidden w-full min-w-[60rem] border-collapse text-left md:table">
               <thead className="sticky top-0 z-10">
                 <tr className="border-b border-neutro-borde bg-white texto-etiqueta text-neutro-texto-secundario shadow-[0_1px_0_var(--color-neutro-borde)]">
-                  <th className="w-[5.75rem] py-3 pr-4 pl-5 font-medium">Nº</th>
+                  <th className={`${admin ? "w-[9.5rem]" : "w-[5.75rem]"} py-3 pr-4 pl-5 font-medium`}>{admin ? "Código" : "Nº"}</th>
                   <th className="w-[9.375rem] py-3 pr-4 font-medium" aria-sort={ariaSort(orden, "FECHA")}>
                     <BotonOrden activo={orden.startsWith("FECHA")} descendente={orden === "FECHA_DESC"} onClick={() => ordenarPor("FECHA")}>Fecha y hora</BotonOrden>
                   </th>
@@ -326,10 +326,10 @@ function BotonOrden({ activo, descendente, onClick, children }: { activo: boolea
 function FilaPedido({ pedido: p, admin, onAbrir }: { pedido: PedidoHistorico; admin: boolean; onAbrir: () => void }) {
   return (
     <tr onClick={onAbrir} className="cursor-pointer texto-pequeno odd:bg-white even:bg-neutro-gris/70 hover:bg-marca-rojo-claro/60">
-      <td className="py-4 pr-4 pl-5">
+      <td className="py-4 pr-4 pl-5 whitespace-nowrap">
         <button type="button" onClick={(e) => { e.stopPropagation(); onAbrir(); }} title={p.codigo}
           className="cursor-pointer rounded texto-destacado tabular-nums hover:underline focus-visible:outline-2 focus-visible:outline-marca-rojo">
-          {codigoCorto(p.codigo)}
+          {refPedido(p, admin)}
           <span className="sr-only">: ver detalle</span>
         </button>
       </td>

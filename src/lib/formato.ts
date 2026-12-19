@@ -88,10 +88,13 @@ export const TEXTO_ESTADO_INCIDENCIA: Record<EstadoIncidencia, string> = {
   RESUELTA: "Resuelta",
 };
 
-/** "DF-001036" → "#1036", como en el prototipo. */
-export function codigoCorto(codigo: string): string {
-  const numero = codigo.replace(/^DF-0*/, "");
-  return `#${numero.padStart(4, "0")}`;
+/**
+ * Cómo se nombra un pedido (contrato v0.12.0). El negocio y el repartidor ven su número dentro
+ * del negocio ("#42"); la administración, que ve pedidos de varios negocios, el código completo
+ * ("DF-3-000042"), que es único en toda la plataforma.
+ */
+export function refPedido(pedido: { codigo: string; numero: number }, completo = false): string {
+  return completo ? pedido.codigo : `#${pedido.numero}`;
 }
 
 /** Iniciales para el avatar: "Carlos Morán" → "CM". */

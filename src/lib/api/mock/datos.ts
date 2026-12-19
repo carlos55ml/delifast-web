@@ -74,42 +74,47 @@ const negocio = (nombre: string) => {
   return { id: n.id, nombre: n.nombre };
 };
 
+/** Referencia a un pedido del negocio (contrato v0.12.0); en la demo su número coincide con su id. */
+const pedidoRef = (id: number, nombreNegocio: string) => ({
+  id, numero: id, codigo: `DF-${negocio(nombreNegocio).id}-${String(id).padStart(6, "0")}`,
+});
+
 export const incidencias: IncidenciaAdmin[] = [
   {
     id: 4, tipo: "CLIENTE_AUSENTE", estado: "ABIERTA", origen: "REPARTIDOR",
     descripcion: "Nadie abre en la dirección y el teléfono no contesta.", respuesta: null,
     fechaCreacion: fecha(0, "13:10"), fechaResolucion: null,
-    pedido: { id: 1036, codigo: "DF-001036" }, negocio: negocio("Hamburguesería Pepe"),
+    pedido: pedidoRef(1036, "Hamburguesería Pepe"), negocio: negocio("Hamburguesería Pepe"),
   },
   {
     id: 3, tipo: "FALTA_PRODUCTO", estado: "ABIERTA", origen: "CLIENTE",
     descripcion: "Faltan las patatas del menú doble.", respuesta: null,
     fechaCreacion: fecha(0, "12:48"), fechaResolucion: null,
-    pedido: { id: 1031, codigo: "DF-001031" }, negocio: negocio("Hamburguesería Pepe"),
+    pedido: pedidoRef(1031, "Hamburguesería Pepe"), negocio: negocio("Hamburguesería Pepe"),
   },
   {
     id: 2, tipo: "RETRASO", estado: "RESPONDIDA", origen: "CLIENTE",
     descripcion: "El pedido llegó 40 minutos tarde.", respuesta: "Lo sentimos, hubo mucha demanda. Te descontamos el envío en el próximo pedido.",
     fechaCreacion: fecha(0, "11:30"), fechaResolucion: null,
-    pedido: { id: 2210, codigo: "DF-002210" }, negocio: negocio("Pizzería La Plaza"),
+    pedido: pedidoRef(2210, "Pizzería La Plaza"), negocio: negocio("Pizzería La Plaza"),
   },
   {
     id: 1, tipo: "DIRECCION_INCORRECTA", estado: "ABIERTA", origen: "REPARTIDOR",
     descripcion: "El número de la calle no existe.", respuesta: null,
     fechaCreacion: fecha(1, "21:15"), fechaResolucion: null,
-    pedido: { id: 874, codigo: "DF-000874" }, negocio: negocio("Kebab Estepa"),
+    pedido: pedidoRef(874, "Kebab Estepa"), negocio: negocio("Kebab Estepa"),
   },
   {
     id: 0, tipo: "PRODUCTO_MAL_ESTADO", estado: "RESUELTA", origen: "CLIENTE",
     descripcion: "La pizza llegó fría.", respuesta: "Te hemos devuelto el importe de la pizza.",
     fechaCreacion: fecha(2, "20:05"), fechaResolucion: fecha(2, "20:40"),
-    pedido: { id: 2187, codigo: "DF-002187" }, negocio: negocio("Pizzería La Plaza"),
+    pedido: pedidoRef(2187, "Pizzería La Plaza"), negocio: negocio("Pizzería La Plaza"),
   },
   {
     id: -1, tipo: "OTRA", estado: "RESUELTA", origen: "REPARTIDOR",
     descripcion: "El cliente pagó con un billete de 100 € y no llevaba cambio suficiente.", respuesta: "El cliente pasó a pagar por la tarde.",
     fechaCreacion: fecha(4, "14:22"), fechaResolucion: fecha(3, "18:00"),
-    pedido: { id: 1502, codigo: "DF-001502" }, negocio: negocio("Tacos Écija"),
+    pedido: pedidoRef(1502, "Tacos Écija"), negocio: negocio("Tacos Écija"),
   },
 ].map((inc, i, todas) => ({ ...inc, id: todas.length - i })) as IncidenciaAdmin[];
 

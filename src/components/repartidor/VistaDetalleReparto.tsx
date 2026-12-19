@@ -10,7 +10,7 @@ import { Icono } from "@/components/ui/Icono";
 import { EstadoTabla } from "@/components/ui/Tarjeta";
 import { api, datos } from "@/lib/api/client";
 import type { RepartoRepartidor } from "@/lib/api/tipos";
-import { codigoCorto, euros, hora } from "@/lib/formato";
+import { refPedido, euros, hora } from "@/lib/formato";
 import { useConsulta } from "@/lib/useConsulta";
 import { CabeceraMovil } from "./CabeceraMovil";
 import { HojaConfirmarEntrega } from "./HojaConfirmarEntrega";
@@ -63,7 +63,7 @@ export function VistaDetalleReparto() {
 
   return (
     <>
-      <CabeceraMovil titulo={`Pedido ${codigoCorto(p.codigo)}`} subtitulo={`Asignado a las ${hora(r.fechaAsignacion)} · ${p.cliente.nombre}`} izquierda={atras} />
+      <CabeceraMovil titulo={`Pedido ${refPedido(p)}`} subtitulo={`Asignado a las ${hora(r.fechaAsignacion)} · ${p.cliente.nombre}`} izquierda={atras} />
       <main className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-2">
@@ -94,7 +94,7 @@ export function VistaDetalleReparto() {
         </div>
 
         <section aria-labelledby="titulo-productos" className={tarjeta}>
-          <h2 id="titulo-productos" className="texto-subtitulo">Pedido {codigoCorto(p.codigo)} · {unidades} {unidades === 1 ? "producto" : "productos"}</h2>
+          <h2 id="titulo-productos" className="texto-subtitulo">Pedido {refPedido(p)} · {unidades} {unidades === 1 ? "producto" : "productos"}</h2>
           {p.lineas.map((l, i) => (
             <div key={i} className="flex justify-between gap-4 texto-normal"><span>{l.cantidad}× {l.nombreProducto}</span><span>{euros(l.importe)}</span></div>
           ))}

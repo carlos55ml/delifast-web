@@ -1,6 +1,6 @@
 import type { CambioEstado, EstadoPedido, LineaPedido, MetodoPago, PedidoHistorico, PedidoHistoricoDetalle, PedidoNegocio, ResumenHistorico } from "../tipos";
 import { incidencias, negocios } from "./datos";
-import { GASTOS_ENVIO, incidenciasNegocio, lineas, miNegocio, pedidos, repartidores } from "./datosNegocio";
+import { GASTOS_ENVIO, codigoPedido, incidenciasNegocio, lineas, miNegocio, pedidos, repartidores } from "./datosNegocio";
 
 /**
  * Histórico de ejemplo (N11, A05): los pedidos de hoy del tablero más pedidos de los últimos
@@ -98,7 +98,8 @@ function pasado(d: {
     negocioId: d.negocioId,
     pedido: {
       id: d.id,
-      codigo: `DF-${String(d.id).padStart(6, "0")}`,
+      codigo: codigoPedido(d.negocioId, d.id),
+      numero: d.id,
       estado,
       origen: porTelefono ? "NEGOCIO" : "APP",
       fechaCreacion: d.fecha.toISOString(),
@@ -176,6 +177,7 @@ export function aFila({ pedido: p, negocioId }: Pasado): PedidoHistorico {
   return {
     id: p.id,
     codigo: p.codigo,
+    numero: p.numero,
     fechaCreacion: p.fechaCreacion,
     estado: p.estado,
     origen: p.origen,
@@ -227,7 +229,9 @@ export function filtrar(lista: Pasado[], q: URLSearchParams): Pasado[] {
     if (repartidorId && p.reparto?.repartidor.nombre !== repartidor) return false;
     if (negocioId && nId !== Number(negocioId)) return false;
     if (localidadId && n.localidad.id !== Number(localidadId)) return false;
-    if (texto && ![p.codigo, p.cliente.nombre, p.telefonoContacto].some((c) => c.toLowerCase().includes(texto))) return false;
+    // Como el backend: "42" o "#42" buscan también el pedido nº 42 de cada negocio.
+    const numero = /^#?\s*\d+$/.test(texto ?? "") ? Number(texto!.replace(/\D/g, "")) : null;
+    if (texto && p.numero !== numero && ![p.codigo, p.cliente.nombre, p.telefonoContacto].some((c) => c.toLowerCase().includes(texto))) return false;
     return true;
   });
   const orden = q.get("orden") ?? "FECHA_DESC";

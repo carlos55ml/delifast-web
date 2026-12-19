@@ -6,7 +6,7 @@ import { Chip } from "@/components/ui/Chip";
 import { HojaInferior } from "@/components/ui/HojaInferior";
 import { api, datos } from "@/lib/api/client";
 import type { RepartoRepartidor, TipoIncidencia } from "@/lib/api/tipos";
-import { codigoCorto } from "@/lib/formato";
+import { refPedido } from "@/lib/formato";
 
 /** Tipos que ofrece R04 al repartidor ("Pedido dañado" = producto en mal estado). */
 const TIPOS: { valor: TipoIncidencia; texto: string }[] = [
@@ -46,7 +46,7 @@ export function HojaIncidencia({ reparto, abierta, onCerrar, onEnviada }: {
   return (
     <HojaInferior abierta={abierta} onCerrar={onCerrar} etiquetadaPor="titulo-incidencia">
       <h2 id="titulo-incidencia" className="texto-titulo-l">Comunicar incidencia</h2>
-      <p className="texto-pequeno text-neutro-texto-secundario">Pedido {codigoCorto(reparto.pedido.codigo)} · el negocio la recibe al momento</p>
+      <p className="texto-pequeno text-neutro-texto-secundario">Pedido {refPedido(reparto.pedido)} · el negocio la recibe al momento</p>
       <h3 id="tipo-incidencia" className="texto-subtitulo">¿Qué ha pasado?</h3>
       <div role="group" aria-labelledby="tipo-incidencia" className="flex flex-wrap gap-2">
         {TIPOS.map((t) => <Chip key={t.valor} texto={t.texto} seleccionado={tipo === t.valor} onClick={() => setTipo(t.valor)} />)}

@@ -8,6 +8,9 @@ import { localidades, negocios } from "./datos";
 
 const pepe = negocios.find((n) => n.nombre === "Hamburguesería Pepe")!;
 
+/** Código de pedido como lo asigna la base de datos (contrato v0.12.0): DF-3-000042. */
+export const codigoPedido = (negocioId: number, numero: number) => `DF-${negocioId}-${String(numero).padStart(6, "0")}`;
+
 export const perfilNegocio: Perfil = {
   id: pepe.dueno!.id,
   nombre: "Pepe García",
@@ -162,7 +165,9 @@ export function crearPedido(d: {
   const hist = historial(d.estado, d.haceMin, d.cliente, d.repartidor?.nombre, d.creadoPor);
   return {
     id,
-    codigo: `DF-${String(id).padStart(6, "0")}`,
+    // En la demo el número del pedido en el negocio coincide con su id.
+    codigo: codigoPedido(pepe.id, id),
+    numero: id,
     estado: d.estado,
     origen: d.creadoPor ? "NEGOCIO" : "APP",
     fechaCreacion: haceMin(d.haceMin),
@@ -226,18 +231,18 @@ export const incidenciasNegocio: IncidenciaNegocio[] = [
     id: 4, tipo: "CLIENTE_AUSENTE", estado: "ABIERTA", origen: "REPARTIDOR",
     descripcion: "He llamado dos veces y no contesta. Espero 5 minutos en la puerta.", respuesta: null,
     fechaCreacion: haceMin(45), fechaResolucion: null, autor: { nombre: "Juan Torres" },
-    pedido: { id: 1036, codigo: "DF-001036", total: 12.4, metodoPago: "EFECTIVO", cliente: { nombre: "María López", telefono: "612 987 654" } },
+    pedido: { id: 1036, codigo: codigoPedido(pepe.id, 1036), numero: 1036, total: 12.4, metodoPago: "EFECTIVO", cliente: { nombre: "María López", telefono: "612 987 654" } },
   },
   {
     id: 3, tipo: "FALTA_PRODUCTO", estado: "ABIERTA", origen: "CLIENTE",
     descripcion: "Faltan las patatas del menú.", respuesta: null,
     fechaCreacion: haceMin(67), fechaResolucion: null, autor: { nombre: "Pablo Ruiz" },
-    pedido: { id: 1031, codigo: "DF-001031", total: 17.6, metodoPago: "TARJETA", cliente: { nombre: "Pablo Ruiz", telefono: "688 201 334" } },
+    pedido: { id: 1031, codigo: codigoPedido(pepe.id, 1031), numero: 1031, total: 17.6, metodoPago: "TARJETA", cliente: { nombre: "Pablo Ruiz", telefono: "688 201 334" } },
   },
   {
     id: 2, tipo: "PRODUCTO_MAL_ESTADO", estado: "RESUELTA", origen: "CLIENTE",
     descripcion: "El pedido llegó frío.", respuesta: "Lo sentimos. Te devolvemos el importe de las hamburguesas.",
     fechaCreacion: haceMin(110), fechaResolucion: haceMin(80), autor: { nombre: "Elena Vega" },
-    pedido: { id: 1027, codigo: "DF-001027", total: 21.9, metodoPago: "TARJETA", cliente: { nombre: "Elena Vega", telefono: "699 410 822" } },
+    pedido: { id: 1027, codigo: codigoPedido(pepe.id, 1027), numero: 1027, total: 21.9, metodoPago: "TARJETA", cliente: { nombre: "Elena Vega", telefono: "699 410 822" } },
   },
 ];

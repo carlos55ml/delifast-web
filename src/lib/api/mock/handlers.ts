@@ -128,7 +128,7 @@ function comoReparto(p: PedidoNegocio): RepartoRepartidor {
     fechaEntrega: p.reparto!.fechaEntrega ?? null,
     metodoCobro: p.estado === "ENTREGADO" ? (cobros.get(p.id) ?? p.metodoPago) : null,
     pedido: {
-      id: p.id, codigo: p.codigo, origen: p.origen, cliente: p.cliente, direccionEntrega: p.direccionEntrega,
+      id: p.id, codigo: p.codigo, numero: p.numero, origen: p.origen, cliente: p.cliente, direccionEntrega: p.direccionEntrega,
       // Un punto de Osuna distinto para cada pedido, para ver el mapa en la demo.
       latitud: 37.2376 + ((p.id % 7) - 3) * 0.0012, longitud: -5.1033 + ((p.id % 5) - 2) * 0.0015,
       telefonoContacto: p.telefonoContacto, metodoPago: p.metodoPago, nota: p.nota ?? null, lineas: p.lineas,
@@ -440,7 +440,7 @@ export async function responderSimulado(request: Request, schemaPath: string): P
         tipo, estado: "ABIERTA" as const, origen: "REPARTIDOR" as const,
         descripcion: descripcion?.trim() || TEXTO_TIPO_INCIDENCIA[tipo], respuesta: null,
         fechaCreacion: new Date().toISOString(), fechaResolucion: null, autor: { nombre: perfilRepartidor.nombre },
-        pedido: { id: p.id, codigo: p.codigo, total: p.total, metodoPago: p.metodoPago, cliente: { nombre: p.cliente.nombre, telefono: p.telefonoContacto } },
+        pedido: { id: p.id, codigo: p.codigo, numero: p.numero, total: p.total, metodoPago: p.metodoPago, cliente: { nombre: p.cliente.nombre, telefono: p.telefonoContacto } },
       };
       incidenciasNegocio.push(incidencia);
       return json(incidencia, 201);

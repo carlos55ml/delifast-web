@@ -8,7 +8,7 @@ import { Icono } from "@/components/ui/Icono";
 import { EstadoTabla } from "@/components/ui/Tarjeta";
 import { api, datos } from "@/lib/api/client";
 import type { EstadoIncidencia, IncidenciaNegocio } from "@/lib/api/tipos";
-import { TEXTO_ESTADO_INCIDENCIA, TEXTO_TIPO_INCIDENCIA, codigoCorto, euros, fechaRelativa, hora } from "@/lib/formato";
+import { TEXTO_ESTADO_INCIDENCIA, TEXTO_TIPO_INCIDENCIA, refPedido, euros, fechaRelativa, hora } from "@/lib/formato";
 import { useConsulta } from "@/lib/useConsulta";
 import { CabeceraNegocio } from "../CabeceraNegocio";
 
@@ -79,7 +79,7 @@ export function VistaIncidenciasNegocio() {
                           <Etiqueta texto={TEXTO_ESTADO_INCIDENCIA[inc.estado]} tono={tonoEstado[inc.estado]} />
                         </span>
                         <span className="texto-pequeno text-neutro-texto-secundario">
-                          Pedido {codigoCorto(inc.pedido.codigo)} · {inc.origen === "REPARTIDOR" ? "Repartidor" : "Cliente"} {inc.autor.nombre} · {esHoy(inc.fechaCreacion) ? hora(inc.fechaCreacion) : fechaRelativa(inc.fechaCreacion)}
+                          Pedido {refPedido(inc.pedido)} · {inc.origen === "REPARTIDOR" ? "Repartidor" : "Cliente"} {inc.autor.nombre} · {esHoy(inc.fechaCreacion) ? hora(inc.fechaCreacion) : fechaRelativa(inc.fechaCreacion)}
                         </span>
                       </button>
                     </li>
@@ -132,7 +132,7 @@ function Detalle({ incidencia: inc, onActualizada }: { incidencia: IncidenciaNeg
       </div>
       <p className="flex items-center gap-2.5 texto-normal">
         <Icono nombre="pedidos" />
-        Pedido {codigoCorto(inc.pedido.codigo)} · {euros(inc.pedido.total)} · pago {inc.pedido.metodoPago === "EFECTIVO" ? "en efectivo" : "con tarjeta"}
+        Pedido {refPedido(inc.pedido)} · {euros(inc.pedido.total)} · pago {inc.pedido.metodoPago === "EFECTIVO" ? "en efectivo" : "con tarjeta"}
       </p>
       <p className="flex items-center gap-2.5 texto-normal">
         <Icono nombre="moto" />

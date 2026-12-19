@@ -7,7 +7,7 @@ import { Icono } from "@/components/ui/Icono";
 import { Modal } from "@/components/ui/Modal";
 import type { IncidenciaAdmin } from "@/lib/api/tipos";
 import {
-  TEXTO_ESTADO_INCIDENCIA, TEXTO_ORIGEN_INCIDENCIA, TEXTO_TIPO_INCIDENCIA, codigoCorto, fechaHoraCorta,
+  TEXTO_ESTADO_INCIDENCIA, TEXTO_ORIGEN_INCIDENCIA, TEXTO_TIPO_INCIDENCIA, refPedido, fechaHoraCorta,
 } from "@/lib/formato";
 
 const tonoEstado = { ABIERTA: "aviso", RESPONDIDA: "aviso", RESUELTA: "exito" } as const;
@@ -26,7 +26,7 @@ export function VentanaDetalleIncidencia({ incidencia: inc, onCerrar, onVerPedid
     <Modal
       titulo={inc ? TEXTO_TIPO_INCIDENCIA[inc.tipo] : "Incidencia"}
       junto={inc && <Etiqueta texto={TEXTO_ESTADO_INCIDENCIA[inc.estado]} tono={tonoEstado[inc.estado]} />}
-      subtitulo={inc && `${inc.negocio.nombre} · Pedido ${codigoCorto(inc.pedido.codigo)}`}
+      subtitulo={inc && `${inc.negocio.nombre} · Pedido ${refPedido(inc.pedido, true)}`}
       abierto={!!inc}
       onCerrar={onCerrar}
     >

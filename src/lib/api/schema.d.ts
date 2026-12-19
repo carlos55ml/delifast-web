@@ -1192,8 +1192,10 @@ export interface components {
             pedido: {
                 /** Format: int64 */
                 id: number;
-                /** @example DF-001036 */
+                /** @example DF-3-000036 */
                 codigo: string;
+                /** @example 36 */
+                numero: number;
             };
             negocio: {
                 /** Format: int64 */
@@ -1356,8 +1358,13 @@ export interface components {
         PedidoNegocio: {
             /** Format: int64 */
             id: number;
-            /** @example DF-001043 */
+            /** @example DF-3-000043 */
             codigo: string;
+            /**
+             * @description Número consecutivo del pedido dentro de su negocio (el negocio lo ve como #42).
+             * @example 43
+             */
+            numero: number;
             estado: components["schemas"]["EstadoPedido"];
             origen: components["schemas"]["OrigenPedido"];
             /** Format: date-time */
@@ -1416,8 +1423,13 @@ export interface components {
         PedidoHistorico: {
             /** Format: int64 */
             id: number;
-            /** @example DF-001043 */
+            /** @example DF-3-000043 */
             codigo: string;
+            /**
+             * @description Número consecutivo del pedido dentro de su negocio (el negocio lo ve como #42).
+             * @example 43
+             */
+            numero: number;
             /** Format: date-time */
             fechaCreacion: string;
             estado: components["schemas"]["EstadoPedido"];
@@ -1604,8 +1616,10 @@ export interface components {
             pedido: {
                 /** Format: int64 */
                 id: number;
-                /** @example DF-001036 */
+                /** @example DF-3-000036 */
                 codigo: string;
+                /** @example 36 */
+                numero: number;
                 total: number;
                 metodoPago: components["schemas"]["MetodoPago"];
                 cliente: {
@@ -1700,6 +1714,7 @@ export interface components {
                 /** Format: int64 */
                 id: number;
                 codigo: string;
+                numero: number;
                 /** @description NEGOCIO = pedido por teléfono (etiqueta "Teléfono" en R01 y R07). */
                 origen: components["schemas"]["OrigenPedido"];
                 cliente: {
@@ -1798,8 +1813,10 @@ export interface components {
         PedidoCliente: {
             /** Format: int64 */
             id: number;
-            /** @example DF-001048 */
+            /** @example DF-3-000048 */
             codigo: string;
+            /** @example 48 */
+            numero: number;
             negocio: {
                 /** Format: int64 */
                 id: number;
@@ -1950,8 +1967,9 @@ export interface components {
         /** @description Pedidos que llevó (o lleva) ese repartidor. */
         FiltroRepartidor: string;
         /**
-         * @description Busca, sin distinguir mayúsculas, en el código del pedido (`DF-001043`), el nombre del
-         *     cliente (o el que dio por teléfono) y el teléfono de contacto.
+         * @description Busca, sin distinguir mayúsculas, en el código del pedido (`DF-3-000043`), el nombre del
+         *     cliente (o el que dio por teléfono) y el teléfono de contacto. Si es un número (`42` o
+         *     `#42`), busca también el pedido con ese `numero` (v0.12.0).
          */
         FiltroTexto: string;
         /**
@@ -2210,8 +2228,9 @@ export interface operations {
                 /** @description Pedidos que llevó (o lleva) ese repartidor. */
                 repartidorId?: components["parameters"]["FiltroRepartidor"];
                 /**
-                 * @description Busca, sin distinguir mayúsculas, en el código del pedido (`DF-001043`), el nombre del
-                 *     cliente (o el que dio por teléfono) y el teléfono de contacto.
+                 * @description Busca, sin distinguir mayúsculas, en el código del pedido (`DF-3-000043`), el nombre del
+                 *     cliente (o el que dio por teléfono) y el teléfono de contacto. Si es un número (`42` o
+                 *     `#42`), busca también el pedido con ese `numero` (v0.12.0).
                  */
                 texto?: components["parameters"]["FiltroTexto"];
                 /**
@@ -2265,8 +2284,9 @@ export interface operations {
                 /** @description Pedidos que llevó (o lleva) ese repartidor. */
                 repartidorId?: components["parameters"]["FiltroRepartidor"];
                 /**
-                 * @description Busca, sin distinguir mayúsculas, en el código del pedido (`DF-001043`), el nombre del
-                 *     cliente (o el que dio por teléfono) y el teléfono de contacto.
+                 * @description Busca, sin distinguir mayúsculas, en el código del pedido (`DF-3-000043`), el nombre del
+                 *     cliente (o el que dio por teléfono) y el teléfono de contacto. Si es un número (`42` o
+                 *     `#42`), busca también el pedido con ese `numero` (v0.12.0).
                  */
                 texto?: components["parameters"]["FiltroTexto"];
                 /**
@@ -3305,8 +3325,9 @@ export interface operations {
                 /** @description Pedidos que llevó (o lleva) ese repartidor. */
                 repartidorId?: components["parameters"]["FiltroRepartidor"];
                 /**
-                 * @description Busca, sin distinguir mayúsculas, en el código del pedido (`DF-001043`), el nombre del
-                 *     cliente (o el que dio por teléfono) y el teléfono de contacto.
+                 * @description Busca, sin distinguir mayúsculas, en el código del pedido (`DF-3-000043`), el nombre del
+                 *     cliente (o el que dio por teléfono) y el teléfono de contacto. Si es un número (`42` o
+                 *     `#42`), busca también el pedido con ese `numero` (v0.12.0).
                  */
                 texto?: components["parameters"]["FiltroTexto"];
                 /**
@@ -3382,8 +3403,9 @@ export interface operations {
                 /** @description Pedidos que llevó (o lleva) ese repartidor. */
                 repartidorId?: components["parameters"]["FiltroRepartidor"];
                 /**
-                 * @description Busca, sin distinguir mayúsculas, en el código del pedido (`DF-001043`), el nombre del
-                 *     cliente (o el que dio por teléfono) y el teléfono de contacto.
+                 * @description Busca, sin distinguir mayúsculas, en el código del pedido (`DF-3-000043`), el nombre del
+                 *     cliente (o el que dio por teléfono) y el teléfono de contacto. Si es un número (`42` o
+                 *     `#42`), busca también el pedido con ese `numero` (v0.12.0).
                  */
                 texto?: components["parameters"]["FiltroTexto"];
                 /**

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: DeliFast API
-  version: 0.11.0
+  version: 0.12.0
   description: |
     Contrato REST de la API de DeliFast (Spring Boot). Es la fuente de verdad compartida
     entre `DeliFast_Web` (que genera sus tipos con `npm run api:types`) y `DeliFast_Backend`
@@ -35,6 +35,11 @@ info:
       completas, sin paginar. La excepción es el **histórico de pedidos** (`/admin/pedidos` y
       `/negocio/historico`), que crece sin límite: va paginado (`pagina` desde 0, `tamano` hasta
       100) y devuelve `PaginaPedidos`.
+    - Identificación de pedidos (v0.12.0): `numero` es consecutivo dentro de cada negocio
+      (1, 2, 3...; sin huecos y sin reiniciarse; un cancelado conserva el suyo) y es lo que ven
+      el negocio y el repartidor (`#42`). `codigo` es único en toda la plataforma,
+      `DF-<id negocio>-<numero con 6 cifras>` (`DF-3-000042`), y es el que se usa entre
+      negocios (administración, exportaciones) y el que ve el cliente. Los asigna la base de datos.
 servers:
   - url: http://localhost:8080
     description: Desarrollo local
@@ -1639,8 +1644,9 @@ components:
       in: query
       required: false
       description: |
-        Busca, sin distinguir mayúsculas, en el código del pedido (`DF-001043`), el nombre del
-        cliente (o el que dio por teléfono) y el teléfono de contacto.
+        Busca, sin distinguir mayúsculas, en el código del pedido (`DF-3-000043`), el nombre del
+        cliente (o el que dio por teléfono) y el teléfono de contacto. Si es un número (`42` o
+        `#42`), busca también el pedido con ese `numero` (v0.12.0).
       schema: { type: string, maxLength: 100 }
     FiltroSoloAceptados:
       name: soloAceptados
@@ -1922,10 +1928,11 @@ components:
         fechaResolucion: { type: [string, "null"], format: date-time }
         pedido:
           type: object
-          required: [id, codigo]
+          required: [id, codigo, numero]
           properties:
             id: { type: integer, format: int64 }
-            codigo: { type: string, examples: [DF-001036] }
+            codigo: { type: string, examples: [DF-3-000036] }
+            numero: { type: integer, minimum: 1, examples: [36] }
         negocio:
           type: object
           required: [id, nombre]
@@ -2134,6 +2141,7 @@ components:
       required:
         - id
         - codigo
+        - numero
         - estado
         - origen
         - fechaCreacion
@@ -2148,7 +2156,8 @@ components:
         - historial
       properties:
         id: { type: integer, format: int64 }
-        codigo: { type: string, examples: [DF-001043] }
+        codigo: { type: string, examples: [DF-3-000043] }
+        numero: { type: integer, minimum: 1, description: "Número consecutivo del pedido dentro de su negocio (el negocio lo ve como #42).", examples: [43] }
         estado: { $ref: "#/components/schemas/EstadoPedido" }
         origen: { $ref: "#/components/schemas/OrigenPedido" }
         fechaCreacion: { type: string, format: date-time }
@@ -2205,10 +2214,11 @@ components:
     PedidoHistorico:
       type: object
       description: Fila del histórico (tabla). El detalle completo se pide aparte.
-      required: [id, codigo, fechaCreacion, estado, origen, negocio, cliente, telefonoContacto, metodoPago, unidades, total]
+      required: [id, codigo, numero, fechaCreacion, estado, origen, negocio, cliente, telefonoContacto, metodoPago, unidades, total]
       properties:
         id: { type: integer, format: int64 }
-        codigo: { type: string, examples: [DF-001043] }
+        codigo: { type: string, examples: [DF-3-000043] }
+        numero: { type: integer, minimum: 1, description: "Número consecutivo del pedido dentro de su negocio (el negocio lo ve como #42).", examples: [43] }
         fechaCreacion: { type: string, format: date-time }
         estado: { $ref: "#/components/schemas/EstadoPedido" }
         origen: { $ref: "#/components/schemas/OrigenPedido" }
@@ -2364,10 +2374,11 @@ components:
             nombre: { type: string, examples: [Juan Torres] }
         pedido:
           type: object
-          required: [id, codigo, total, metodoPago, cliente]
+          required: [id, codigo, numero, total, metodoPago, cliente]
           properties:
             id: { type: integer, format: int64 }
-            codigo: { type: string, examples: [DF-001036] }
+            codigo: { type: string, examples: [DF-3-000036] }
+            numero: { type: integer, minimum: 1, examples: [36] }
             total: { type: number }
             metodoPago: { $ref: "#/components/schemas/MetodoPago" }
             cliente:
@@ -2466,10 +2477,11 @@ components:
             - type: "null"
         pedido:
           type: object
-          required: [id, codigo, origen, cliente, direccionEntrega, telefonoContacto, metodoPago, lineas, subtotal, gastosEnvio, total]
+          required: [id, codigo, numero, origen, cliente, direccionEntrega, telefonoContacto, metodoPago, lineas, subtotal, gastosEnvio, total]
           properties:
             id: { type: integer, format: int64 }
             codigo: { type: string }
+            numero: { type: integer, minimum: 1 }
             origen:
               $ref: "#/components/schemas/OrigenPedido"
               description: NEGOCIO = pedido por teléfono (etiqueta "Teléfono" en R01 y R07).
@@ -2586,10 +2598,11 @@ components:
 
     PedidoCliente:
       type: object
-      required: [id, codigo, negocio, estado, metodoPago, direccionEntrega, subtotal, gastosEnvio, total, fechaCreacion, lineas, historial]
+      required: [id, codigo, numero, negocio, estado, metodoPago, direccionEntrega, subtotal, gastosEnvio, total, fechaCreacion, lineas, historial]
       properties:
         id: { type: integer, format: int64 }
-        codigo: { type: string, examples: [DF-001048] }
+        codigo: { type: string, examples: [DF-3-000048] }
+        numero: { type: integer, minimum: 1, examples: [48] }
         negocio:
           type: object
           required: [id, nombre]

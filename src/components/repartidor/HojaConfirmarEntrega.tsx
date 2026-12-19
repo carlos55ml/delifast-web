@@ -6,7 +6,7 @@ import { HojaInferior } from "@/components/ui/HojaInferior";
 import { Icono } from "@/components/ui/Icono";
 import { api, datos } from "@/lib/api/client";
 import type { MetodoPago, RepartoRepartidor } from "@/lib/api/tipos";
-import { codigoCorto, euros } from "@/lib/formato";
+import { refPedido, euros } from "@/lib/formato";
 
 /** R03 Confirmar entrega y cobro (RF-25). Por defecto, el método que eligió el cliente. */
 export function HojaConfirmarEntrega({ reparto, abierta, onCerrar, onEntregado }: {
@@ -49,7 +49,7 @@ export function HojaConfirmarEntrega({ reparto, abierta, onCerrar, onEntregado }
   return (
     <HojaInferior abierta={abierta} onCerrar={onCerrar} etiquetadaPor="titulo-entrega">
       <h2 id="titulo-entrega" className="texto-titulo-l">Confirmar entrega</h2>
-      <p className="texto-pequeno text-neutro-texto-secundario">Pedido {codigoCorto(reparto.pedido.codigo)} · {reparto.pedido.cliente.nombre}</p>
+      <p className="texto-pequeno text-neutro-texto-secundario">Pedido {refPedido(reparto.pedido)} · {reparto.pedido.cliente.nombre}</p>
       <div className="flex flex-col items-center gap-0.5 rounded-[0.875rem] bg-neutro-fondo py-3">
         <span className="texto-pequeno text-neutro-texto-secundario">Importe a cobrar</span>
         <span className="texto-titulo-xl">{euros(reparto.pedido.total)}</span>
