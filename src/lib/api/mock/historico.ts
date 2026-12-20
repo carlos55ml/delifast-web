@@ -1,5 +1,5 @@
 import type { CambioEstado, EstadoPedido, LineaPedido, MetodoPago, PedidoHistorico, PedidoHistoricoDetalle, PedidoNegocio, ResumenHistorico } from "../tipos";
-import { incidencias, negocios } from "./datos";
+import { incidencias, negocios, numeroPepe } from "./datos";
 import { GASTOS_ENVIO, codigoPedido, incidenciasNegocio, lineas, miNegocio, pedidos, repartidores } from "./datosNegocio";
 
 /**
@@ -60,6 +60,8 @@ type Pasado = { pedido: PedidoNegocio; negocioId: number };
 
 function pasado(d: {
   id: number;
+  /** Número consecutivo del pedido dentro de su negocio (contrato v0.12.0). */
+  numero: number;
   negocioId: number;
   fecha: Date;
   lineas: LineaPedido[];
@@ -98,8 +100,8 @@ function pasado(d: {
     negocioId: d.negocioId,
     pedido: {
       id: d.id,
-      codigo: codigoPedido(d.negocioId, d.id),
-      numero: d.id,
+      codigo: codigoPedido(d.negocioId, d.numero),
+      numero: d.numero,
       estado,
       origen: porTelefono ? "NEGOCIO" : "APP",
       fechaCreacion: d.fecha.toISOString(),
@@ -134,6 +136,7 @@ const pasadosPepe: Pasado[] = Array.from({ length: 150 }, (_, i) => {
   const conocido = incidencia?.pedido.cliente;
   return pasado({
     id,
+    numero: numeroPepe(id),
     negocioId: pepe.id,
     fecha: momento(Math.floor(i / 3.4) + 1), // hoy solo están los del tablero
     lineas: lineas(...elegir(PRODUCTOS_PEPE)),
@@ -146,26 +149,33 @@ const pasadosPepe: Pasado[] = Array.from({ length: 150 }, (_, i) => {
   });
 });
 
-let siguienteOtro = 2000;
-const pasadosOtros: Pasado[] = negocios
+/**
+ * Pedidos del resto de negocios. Como en producción, el id es global (por orden de llegada entre
+ * todos los negocios) y el número es consecutivo dentro de cada negocio, desde el 1.
+ */
+const pedidosOtros = negocios
   .filter((n) => n.activo && n.id !== pepe.id)
-  .flatMap((n) =>
-    Array.from({ length: entero(20, 40) }, () => {
-      const elegidos = [elegir(GENERICOS), elegir(GENERICOS)];
-      return pasado({
-        id: siguienteOtro++,
-        negocioId: n.id,
-        fecha: momento(entero(1, 44)),
-        lineas: elegidos.map(([nombre, precio]) => {
-          const cantidad = entero(1, 2);
-          return { nombreProducto: nombre, precioUnitario: precio, cantidad, importe: redondear(precio * cantidad) };
-        }),
-        gastosEnvio: 1.5,
-        localidad: n.localidad.nombre,
-        repartidores: ["Repartidor 1", "Repartidor 2"].map((r) => `${r} · ${n.nombre.split(" ")[0]}`),
-      });
+  .flatMap((n) => Array.from({ length: entero(20, 40) }, () => ({ n, fecha: momento(entero(1, 44)) })))
+  .sort((a, b) => a.fecha.getTime() - b.fecha.getTime());
+const ultimoNumero = new Map<number, number>();
+const pasadosOtros: Pasado[] = pedidosOtros.map(({ n, fecha }, i) => {
+  const numero = (ultimoNumero.get(n.id) ?? 0) + 1;
+  ultimoNumero.set(n.id, numero);
+  const elegidos = [elegir(GENERICOS), elegir(GENERICOS)];
+  return pasado({
+    id: 2000 + i,
+    numero,
+    negocioId: n.id,
+    fecha,
+    lineas: elegidos.map(([nombre, precio]) => {
+      const cantidad = entero(1, 2);
+      return { nombreProducto: nombre, precioUnitario: precio, cantidad, importe: redondear(precio * cantidad) };
     }),
-  );
+    gastosEnvio: 1.5,
+    localidad: n.localidad.nombre,
+    repartidores: ["Repartidor 1", "Repartidor 2"].map((r) => `${r} · ${n.nombre.split(" ")[0]}`),
+  });
+});
 
 /** Todos los pedidos del histórico con su negocio: los del tablero (en vivo) y los pasados. */
 export function todosLosPedidos(): Pasado[] {

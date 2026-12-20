@@ -1,13 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { config as entorno } from "@/lib/config";
 import { COOKIE_ROL_DEMO, rolDemo } from "@/lib/auth/demo";
-import { ROL_POR_ZONA, ZONA_POR_ROL, rolDesdeClaims, zonaDeRuta } from "@/lib/auth/roles";
+import { ROL_POR_ZONA, rolDesdeClaims, zonaDeRuta, zonaDelRol } from "@/lib/auth/roles";
 import { actualizarSesion } from "@/lib/supabase/proxy";
 
 /**
  * Acceso por rol (arquitectura 5.1, RF-02): sin sesión se va a /login y cada usuario solo
  * entra en su zona; un repartidor que escribe /admin vuelve a /repartidor. La API vuelve a
  * comprobar el rol en cada petición, así que esto es comodidad, no la única barrera.
+ * En modo demostración (config.demo) nadie entra en /admin.
  */
 export async function proxy(request: NextRequest) {
   const ruta = request.nextUrl.pathname;
@@ -17,7 +18,7 @@ export async function proxy(request: NextRequest) {
     ? demo(request)
     : await actualizarSesion(request);
   const rol = rolDesdeClaims(claims);
-  const zonaPropia = rol ? ZONA_POR_ROL[rol] : null;
+  const zonaPropia = zonaDelRol(rol);
   const zona = zonaDeRuta(ruta);
 
   const redirigir = (destino: string) => {
@@ -32,6 +33,8 @@ export async function proxy(request: NextRequest) {
   }
 
   if (zona) {
+    // Modo demostración (mock): la administración está cerrada para todos.
+    if (entorno.demo && zona === "/admin") return redirigir(zonaPropia ?? "/login?error=admin-demo");
     if (!claims) return redirigir(`/login?siguiente=${encodeURIComponent(ruta)}`);
     if (rol !== ROL_POR_ZONA[zona]) return redirigir(zonaPropia ?? "/login?error=sin-acceso");
   }

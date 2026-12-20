@@ -6,13 +6,14 @@ import { useState, type FormEvent } from "react";
 import { Boton } from "@/components/ui/Boton";
 import { CampoTexto } from "@/components/ui/CampoTexto";
 import { fijarRolDemo } from "@/lib/auth/demo";
-import { ZONA_POR_ROL, rolDesdeClaims } from "@/lib/auth/roles";
+import { ZONA_POR_ROL, rolDesdeClaims, zonaDelRol } from "@/lib/auth/roles";
 import type { Rol } from "@/lib/api/tipos";
 import { config } from "@/lib/config";
 import { createClient } from "@/lib/supabase/client";
 
 const MENSAJES: Record<string, string> = {
   "sin-acceso": "Tu cuenta no tiene acceso a la web.",
+  "admin-demo": "La administración no está disponible en el modo demostración. Entra como negocio o repartidor.",
 };
 
 const AVISOS: Record<string, string> = {
@@ -49,11 +50,11 @@ export function FormularioLogin() {
 
     const { data } = await supabase.auth.getClaims();
     const rol = rolDesdeClaims(data?.claims as Record<string, unknown> | undefined);
-    const zona = rol ? ZONA_POR_ROL[rol] : null;
+    const zona = zonaDelRol(rol);
     if (!zona) {
       await supabase.auth.signOut();
       setEnviando(false);
-      setError("Las cuentas de cliente se usan en la app móvil de DeliFast.");
+      setError(rol === "ADMINISTRADOR" ? MENSAJES["admin-demo"] : "Las cuentas de cliente se usan en la app móvil de DeliFast.");
       return;
     }
     const siguiente = parametros.get("siguiente");
@@ -82,16 +83,18 @@ function entrarDemo(rol: Rol) {
   window.location.assign(ZONA_POR_ROL[rol]!);
 }
 
-/** Con NEXT_PUBLIC_AUTH_MOCK=true no hay Supabase: se elige con qué rol entrar. */
+/** Con NEXT_PUBLIC_AUTH_MOCK=true no hay Supabase: se elige con qué rol entrar (sin administración). */
 function EntradaDemo() {
+  const parametros = useSearchParams();
+  const error = MENSAJES[parametros.get("error") ?? ""];
   return (
     <div className="flex flex-col gap-3">
+      {error && <p role="alert" className="texto-pequeno text-estado-error">{error}</p>}
       <p role="note" className="rounded-[0.625rem] bg-estado-aviso-fondo px-3 py-2 texto-pequeno text-estado-aviso-texto">
         Modo demostración: elige con qué cuenta de ejemplo entrar.
       </p>
       <Boton tamano="grande" onClick={() => entrarDemo("NEGOCIO")}>Entrar como negocio</Boton>
       <Boton tamano="grande" tipo="fantasma" onClick={() => entrarDemo("REPARTIDOR")}>Entrar como repartidor</Boton>
-      <Boton tamano="grande" tipo="fantasma" onClick={() => entrarDemo("ADMINISTRADOR")}>Entrar como administrador</Boton>
       <Link href="/recuperar" className="self-end texto-pequeno font-semibold text-marca-rojo hover:underline">¿Has olvidado tu contraseña?</Link>
     </div>
   );

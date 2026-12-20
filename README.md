@@ -36,10 +36,14 @@ npm run dev                  # http://localhost:3000
 | Variable | `true` | `false` |
 |---|---|---|
 | `NEXT_PUBLIC_API_MOCK` | Un simulador en el navegador responde con datos de ejemplo, cumpliendo el contrato de la API | Llama a la API real en `NEXT_PUBLIC_API_URL` |
-| `NEXT_PUBLIC_AUTH_MOCK` | Sin Supabase: en `/login` se elige entrar como negocio, repartidor o administrador (solo desarrollo) | Login con Supabase Auth |
+| `NEXT_PUBLIC_AUTH_MOCK` | Sin Supabase: en `/login` se elige entrar como negocio o repartidor (solo desarrollo) | Login con Supabase Auth |
 
 Con los dos a `true` la web funciona sin backend ni Supabase. Para usar el backend real, pon
 `NEXT_PUBLIC_API_MOCK=false` y arranca `DeliFast_Backend`. Una banda amarilla avisa cuando hay algo simulado.
+
+Con cualquiera de los dos a `true` la web está en **modo demostración**: la vista de administrador
+(`/admin`) está cerrada y solo se entra como negocio o repartidor. Para probar la administración
+hacen falta la API y Supabase reales.
 
 ## Contrato de la API
 

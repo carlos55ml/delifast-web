@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { AvisoModo } from "@/components/panel/AvisoModo";
 import { BarraLateral, type Seccion } from "@/components/panel/BarraLateral";
 import { ProveedorUsuario } from "@/components/panel/UsuarioContexto";
+import { config } from "@/lib/config";
 
 const secciones: Seccion[] = [
   { href: "/admin", texto: "Resumen", icono: "resumen" },
@@ -12,8 +14,12 @@ const secciones: Seccion[] = [
 
 export const metadata: Metadata = { title: { default: "Administración", template: "%s · Administración · DeliFast" } };
 
-/** Zona /admin: barra lateral fija y contenido. El proxy ya comprueba que el usuario es ADMINISTRADOR. */
+/**
+ * Zona /admin: barra lateral fija y contenido. El proxy ya comprueba que el usuario es ADMINISTRADOR
+ * y la cierra en modo demostración; aquí se vuelve a cerrar por si el proxy no pasara.
+ */
 export default function LayoutAdmin({ children }: LayoutProps<"/admin">) {
+  if (config.demo) redirect("/login?error=admin-demo");
   return (
     <ProveedorUsuario>
       <div className="flex h-dvh">

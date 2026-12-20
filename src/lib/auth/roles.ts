@@ -1,4 +1,5 @@
 import type { Rol } from "@/lib/api/tipos";
+import { config } from "@/lib/config";
 
 /** Zona de la web de cada rol. Los clientes usan la app móvil, no la web. */
 export const ZONA_POR_ROL: Record<Rol, string | null> = {
@@ -14,6 +15,15 @@ export const ROL_POR_ZONA: Record<string, Rol> = {
   "/negocio": "NEGOCIO",
   "/repartidor": "REPARTIDOR",
 };
+
+/**
+ * Zona de la web en la que entra un rol. En modo demostración (mock) la administración está
+ * cerrada: un administrador no tiene zona y vuelve al inicio de sesión con un aviso.
+ */
+export function zonaDelRol(rol: Rol | null): string | null {
+  if (!rol || (config.demo && rol === "ADMINISTRADOR")) return null;
+  return ZONA_POR_ROL[rol];
+}
 
 const ROLES: readonly Rol[] = ["CLIENTE", "NEGOCIO", "REPARTIDOR", "ADMINISTRADOR"];
 

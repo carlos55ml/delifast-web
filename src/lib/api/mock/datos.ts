@@ -74,9 +74,22 @@ const negocio = (nombre: string) => {
   return { id: n.id, nombre: n.nombre };
 };
 
-/** Referencia a un pedido del negocio (contrato v0.12.0); en la demo su número coincide con su id. */
-const pedidoRef = (id: number, nombreNegocio: string) => ({
-  id, numero: id, codigo: `DF-${negocio(nombreNegocio).id}-${String(id).padStart(6, "0")}`,
+/**
+ * Numeración como en producción (contrato v0.12.0, Flyway V4): el id del pedido es global y
+ * el número es consecutivo dentro de cada negocio, empezando en 1 (#42, DF-3-000042).
+ */
+export const codigoPedido = (negocioId: number, numero: number) => `DF-${negocioId}-${String(numero).padStart(6, "0")}`;
+
+/**
+ * Hamburguesería Pepe (el negocio de la demo) tiene sus pedidos con ids consecutivos desde el
+ * 888: 150 en el histórico (888-1037) y los de hoy a continuación. Su número es su posición.
+ */
+export const PRIMER_ID_PEPE = 888;
+export const numeroPepe = (id: number) => id - PRIMER_ID_PEPE + 1;
+
+/** Referencia a un pedido de un negocio: id global, número dentro del negocio y código. */
+const pedidoRef = (id: number, numero: number, nombreNegocio: string) => ({
+  id, numero, codigo: codigoPedido(negocio(nombreNegocio).id, numero),
 });
 
 export const incidencias: IncidenciaAdmin[] = [
@@ -84,37 +97,37 @@ export const incidencias: IncidenciaAdmin[] = [
     id: 4, tipo: "CLIENTE_AUSENTE", estado: "ABIERTA", origen: "REPARTIDOR",
     descripcion: "Nadie abre en la dirección y el teléfono no contesta.", respuesta: null,
     fechaCreacion: fecha(0, "13:10"), fechaResolucion: null,
-    pedido: pedidoRef(1036, "Hamburguesería Pepe"), negocio: negocio("Hamburguesería Pepe"),
+    pedido: pedidoRef(1036, numeroPepe(1036), "Hamburguesería Pepe"), negocio: negocio("Hamburguesería Pepe"),
   },
   {
     id: 3, tipo: "FALTA_PRODUCTO", estado: "ABIERTA", origen: "CLIENTE",
     descripcion: "Faltan las patatas del menú doble.", respuesta: null,
     fechaCreacion: fecha(0, "12:48"), fechaResolucion: null,
-    pedido: pedidoRef(1031, "Hamburguesería Pepe"), negocio: negocio("Hamburguesería Pepe"),
+    pedido: pedidoRef(1031, numeroPepe(1031), "Hamburguesería Pepe"), negocio: negocio("Hamburguesería Pepe"),
   },
   {
     id: 2, tipo: "RETRASO", estado: "RESPONDIDA", origen: "CLIENTE",
     descripcion: "El pedido llegó 40 minutos tarde.", respuesta: "Lo sentimos, hubo mucha demanda. Te descontamos el envío en el próximo pedido.",
     fechaCreacion: fecha(0, "11:30"), fechaResolucion: null,
-    pedido: pedidoRef(2210, "Pizzería La Plaza"), negocio: negocio("Pizzería La Plaza"),
+    pedido: pedidoRef(2210, 19, "Pizzería La Plaza"), negocio: negocio("Pizzería La Plaza"),
   },
   {
     id: 1, tipo: "DIRECCION_INCORRECTA", estado: "ABIERTA", origen: "REPARTIDOR",
     descripcion: "El número de la calle no existe.", respuesta: null,
     fechaCreacion: fecha(1, "21:15"), fechaResolucion: null,
-    pedido: pedidoRef(874, "Kebab Estepa"), negocio: negocio("Kebab Estepa"),
+    pedido: pedidoRef(874, 12, "Kebab Estepa"), negocio: negocio("Kebab Estepa"),
   },
   {
     id: 0, tipo: "PRODUCTO_MAL_ESTADO", estado: "RESUELTA", origen: "CLIENTE",
     descripcion: "La pizza llegó fría.", respuesta: "Te hemos devuelto el importe de la pizza.",
     fechaCreacion: fecha(2, "20:05"), fechaResolucion: fecha(2, "20:40"),
-    pedido: pedidoRef(2187, "Pizzería La Plaza"), negocio: negocio("Pizzería La Plaza"),
+    pedido: pedidoRef(2187, 17, "Pizzería La Plaza"), negocio: negocio("Pizzería La Plaza"),
   },
   {
     id: -1, tipo: "OTRA", estado: "RESUELTA", origen: "REPARTIDOR",
     descripcion: "El cliente pagó con un billete de 100 € y no llevaba cambio suficiente.", respuesta: "El cliente pasó a pagar por la tarde.",
     fechaCreacion: fecha(4, "14:22"), fechaResolucion: fecha(3, "18:00"),
-    pedido: pedidoRef(1502, "Tacos Écija"), negocio: negocio("Tacos Écija"),
+    pedido: pedidoRef(1502, 8, "Tacos Écija"), negocio: negocio("Tacos Écija"),
   },
 ].map((inc, i, todas) => ({ ...inc, id: todas.length - i })) as IncidenciaAdmin[];
 

@@ -4,7 +4,7 @@ import type {
   AltaMiembro, AltaNegocio, DatosMiembro, DatosMiNegocio, DatosNegocio, DatosProducto, EstadoIncidencia, EstadoPedido, FranjaHorario, NegocioAdmin,
   MetodoPago, NuevoPedidoNegocio, PedidoNegocio, PerfilRepartidor, Problema, ProductoCarta, RepartoRepartidor, ResumenAdmin, TipoIncidencia,
 } from "../tipos";
-import { incidencias, localidades, negocios, perfilAdmin, repartidoresEnRuta } from "./datos";
+import { incidencias, localidades, negocios, repartidoresEnRuta } from "./datos";
 import { estadisticasSimuladas } from "./estadisticas";
 import { aDetalle, aFila, csv, filtrar, resumir, todosLosPedidos } from "./historico";
 import { carta, crearPedido, empleados, incidenciasNegocio, miNegocio, pedidos, perfilNegocio, perfilRepartidor, programarIncidenciaSimulada, repartidores } from "./datosNegocio";
@@ -207,7 +207,8 @@ export async function responderSimulado(request: Request, schemaPath: string): P
   switch (ruta) {
     case "GET /me": {
       const rol = rolDemoNavegador();
-      return json(rol === "NEGOCIO" ? perfilNegocio : rol === "REPARTIDOR" ? perfilRepartidor : perfilAdmin);
+      // En la demostración no hay administrador: sin rol elegido, el negocio de ejemplo.
+      return json(rol === "REPARTIDOR" ? perfilRepartidor : perfilNegocio);
     }
 
     case "GET /negocio":

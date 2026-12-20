@@ -7,7 +7,8 @@ import type { Rol } from "@/lib/api/tipos";
  */
 export const COOKIE_ROL_DEMO = "delifast-demo-rol";
 
-const ROLES_WEB: readonly Rol[] = ["ADMINISTRADOR", "NEGOCIO", "REPARTIDOR"];
+/** En la demostración no se entra como administrador (ver config.demo). */
+const ROLES_WEB: readonly Rol[] = ["NEGOCIO", "REPARTIDOR"];
 
 export function rolDemo(valor: string | undefined | null): Rol | null {
   return valor && (ROLES_WEB as readonly string[]).includes(valor) ? (valor as Rol) : null;
