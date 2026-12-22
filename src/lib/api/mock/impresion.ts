@@ -1,7 +1,8 @@
 import type {
   AgenteImpresion, DatosImpresora, Impresora, MotivoTrabajo, PedidoNegocio, ResumenImpresion, SolicitudReimpresion, TipoTicket, TrabajoPedido,
 } from "../tipos";
-import { carta, pedidos, perfilNegocio } from "./datosNegocio";
+import { carta, miNegocio, pedidos, perfilNegocio } from "./datosNegocio";
+import { todosLosPedidos } from "./historico";
 
 /**
  * Impresión de tickets en el simulador (contrato v0.13.0, /negocio/impresion/**). Hace de
@@ -224,7 +225,8 @@ export async function responderImpresion(request: Request, ruta: string, url: UR
 
     case "GET /negocio/pedidos/{id}/impresion":
     case "POST /negocio/pedidos/{id}/imprimir": {
-      const pedido = pedidos.find((p) => p.id === Number(partes[3]));
+      // También los del histórico (pedidos pasados del negocio).
+      const pedido = todosLosPedidos().find((x) => x.negocioId === miNegocio.id && x.pedido.id === Number(partes[3]))?.pedido;
       if (!pedido) return problema(404, `No existe el pedido ${partes[3]}`);
       if (ruta.startsWith("GET")) {
         avanzar();

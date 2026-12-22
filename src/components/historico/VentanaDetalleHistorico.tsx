@@ -9,18 +9,20 @@ import { Icono } from "@/components/ui/Icono";
 import { Modal } from "@/components/ui/Modal";
 import { EstadoTabla } from "@/components/ui/Tarjeta";
 import { api, datos } from "@/lib/api/client";
-import type { EstadoPedido, PedidoHistoricoDetalle } from "@/lib/api/tipos";
+import type { EstadoPedido, PedidoHistoricoDetalle, PedidoNegocio } from "@/lib/api/tipos";
 import {
   TEXTO_ESTADO_INCIDENCIA, TEXTO_ESTADO_PEDIDO, TEXTO_METODO_PAGO, TEXTO_ORIGEN_INCIDENCIA, TEXTO_TIPO_INCIDENCIA,
   refPedido, euros, fechaHoraCorta, hora,
 } from "@/lib/formato";
 import { useConsulta } from "@/lib/useConsulta";
+import { SeccionTickets } from "../negocio/pedidos/SeccionTickets";
 import { type Ambito, diaIso } from "./filtros";
 
 /**
  * N12 / A06 Detalle de un pedido del histórico, de solo lectura, en una ventana centrada:
  * a la izquierda cliente, productos, totales y pago; a la derecha el seguimiento (cambios de
- * estado con hora y autor) y las incidencias. En la administración el subtítulo dice de qué
+ * estado con hora y autor) y las incidencias. En el negocio, si el pedido se aceptó, también la
+ * sección Tickets para ver si salieron y reimprimirlos (como en N14). En la administración el subtítulo dice de qué
  * negocio es.
  */
 export function VentanaDetalleHistorico({ ambito, id, onCerrar }: { ambito: Ambito; id?: number; onCerrar: () => void }) {
@@ -129,6 +131,9 @@ function Contenido({ ambito, id, onCerrar }: { ambito: Ambito; id: number; onCer
             </ol>
           </section>
 
+          {/* Solo el negocio imprime, y solo pedidos aceptados (los demás no tienen ticket). */}
+          {ambito === "negocio" && IMPRIMIBLES.has(pedido.estado) && <SeccionTickets pedido={pedido} />}
+
           <section aria-labelledby="incidencias-titulo" className="flex flex-col gap-2.5">
             <h3 id="incidencias-titulo" className="texto-subtitulo">Incidencias</h3>
             {incidencias.length === 0 && <p className="texto-pequeno text-neutro-texto-secundario">Ninguna</p>}
@@ -155,6 +160,8 @@ function Contenido({ ambito, id, onCerrar }: { ambito: Ambito; id: number; onCer
     </Modal>
   );
 }
+
+const IMPRIMIBLES = new Set<PedidoNegocio["estado"]>(["EN_PREPARACION", "LISTO", "EN_REPARTO", "ENTREGADO"]);
 
 function Fila({ izquierda, derecha, destacada, pequena }: { izquierda: ReactNode; derecha: ReactNode; destacada?: boolean; pequena?: boolean }) {
   return (
