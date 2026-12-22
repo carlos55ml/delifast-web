@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Boton } from "@/components/ui/Boton";
 import { EtiquetaEstado } from "@/components/ui/EtiquetaEstado";
@@ -32,6 +32,7 @@ export function VistaDetalleReparto() {
   const { id } = useParams<{ id: string }>();
   const idReparto = Number(id);
   const { recargar: recargarPerfil } = usePerfilRepartidor();
+  const router = useRouter();
   const { datos: r, error, recargar, fijar } = useConsulta(
     () => datos(api.GET("/repartidor/repartos/{id}", { params: { path: { id: idReparto } } })),
     [idReparto],
@@ -121,10 +122,11 @@ export function VistaDetalleReparto() {
         abierta={hoja === "entrega"}
         onCerrar={() => setHoja(undefined)}
         onEntregado={(nuevo) => {
+          // Entregado: vuelve a la lista de pedidos, que muestra la confirmación.
           fijar(() => nuevo);
           recargarPerfil();
           setHoja(undefined);
-          setAviso("Entrega confirmada. ¡Buen trabajo!");
+          router.push(`/repartidor?entregado=${encodeURIComponent(refPedido(nuevo.pedido))}`);
         }}
       />
       <HojaIncidencia

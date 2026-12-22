@@ -910,7 +910,8 @@ export interface paths {
         /**
          * Confirmar entrega y cobro (R03, RF-25)
          * @description Pasa el pedido a ENTREGADO, guarda la hora de entrega (O3), el método de cobro real y
-         *     `cobro_confirmado = true`. El método puede no coincidir con el que eligió el cliente.
+         *     `cobro_confirmado = true`. El método puede no coincidir con el que eligió el cliente; si no
+         *     coincide, prima el del repartidor y pasa a ser también el `metodoPago` del pedido (v0.17.0).
          */
         post: operations["entregarReparto"];
         delete?: never;
@@ -1558,6 +1559,9 @@ export interface components {
         };
         /**
          * @description Siempre se paga al repartidor en la entrega, en efectivo o con tarjeta (datáfono).
+         *     (v0.17.0) El que se elige al crear el pedido es orientativo: al entregar, el pedido pasa a tener
+         *     el `metodoCobro` que marca el repartidor, así que en un pedido ENTREGADO `metodoPago` es como se
+         *     cobró de verdad (detalle, histórico, filtro, `facturadoEfectivo`/`facturadoTarjeta` y exportación).
          * @enum {string}
          */
         MetodoPago: "EFECTIVO" | "TARJETA";

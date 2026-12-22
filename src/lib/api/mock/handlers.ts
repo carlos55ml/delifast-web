@@ -448,6 +448,7 @@ export async function responderSimulado(request: Request, schemaPath: string): P
         p.estado = "ENTREGADO";
         p.reparto!.fechaEntrega = new Date().toISOString();
         cobros.set(p.id, metodoCobro);
+        p.metodoPago = metodoCobro; // v0.17.0: prima el cobro del repartidor sobre el método elegido al pedir
         yoRepartidor().pedidosEnReparto = Math.max(0, yoRepartidor().pedidosEnReparto - 1);
         return json(comoReparto(p));
       }

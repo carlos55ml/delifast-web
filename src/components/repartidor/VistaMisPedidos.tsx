@@ -29,6 +29,15 @@ export function VistaMisPedidos() {
     [estado],
   );
 
+  // Al confirmar una entrega, el detalle vuelve aquí con ?entregado=<pedido> para avisar.
+  const [aviso, setAviso] = useState<string>();
+  useEffect(() => {
+    const entregado = new URLSearchParams(window.location.search).get("entregado");
+    if (!entregado) return;
+    setAviso(`Pedido ${entregado} entregado. ¡Buen trabajo!`);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+
   const repartidorId = perfil?.id;
   useEffect(() => {
     if (!repartidorId) return;
@@ -43,6 +52,7 @@ export function VistaMisPedidos() {
     <>
       <CabeceraMovil titulo="Mis pedidos" subtitulo={perfil && `Asignados por ${perfil.negocio.nombre}`} derecha={<IndicadorDisponible />} />
       <main className="flex flex-1 flex-col gap-3 p-4">
+        {aviso && <p role="status" className="rounded-xl bg-estado-exito-fondo px-4 py-2.5 texto-pequeno text-estado-exito-texto">{aviso}</p>}
         <div role="group" aria-label="Filtrar pedidos" className="flex gap-2 overflow-x-auto">
           {FILTROS.map((f, i) => (
             <Chip key={f.texto} texto={f.texto} seleccionado={filtro === i} onClick={() => setFiltro(i)} />
