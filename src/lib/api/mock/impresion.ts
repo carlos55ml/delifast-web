@@ -72,6 +72,12 @@ export function encolarTrabajos(pedido: PedidoNegocio, motivo: MotivoTrabajo, fi
   return creados;
 }
 
+/** Al anular un pedido: sus tickets aún en cola no se imprimen (como el backend, v0.16.0). */
+export function descartarTrabajos(pedido: PedidoNegocio) {
+  for (const t of trabajos) if (t.pedidoId === pedido.id && t.estado === "PENDIENTE") Object.assign(t, { estado: "ERROR", error: "Descartado: pedido anulado" });
+  pedido.impresion = resumen(pedido);
+}
+
 /** El "programa" imprime lo pendiente de los ordenadores conectados. */
 function avanzar() {
   for (const t of trabajos) {

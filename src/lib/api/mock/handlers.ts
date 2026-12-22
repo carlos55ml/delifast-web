@@ -6,7 +6,7 @@ import type {
 } from "../tipos";
 import { incidencias, localidades, negocios, repartidoresEnRuta } from "./datos";
 import { estadisticasSimuladas } from "./estadisticas";
-import { actualizarImpresion, encolarTrabajos, responderImpresion } from "./impresion";
+import { actualizarImpresion, descartarTrabajos, encolarTrabajos, responderImpresion } from "./impresion";
 import { aDetalle, aFila, csv, filtrar, resumir, todosLosPedidos } from "./historico";
 import { carta, crearPedido, empleados, incidenciasNegocio, miNegocio, pedidos, perfilNegocio, perfilRepartidor, programarIncidenciaSimulada, repartidores } from "./datosNegocio";
 
@@ -391,6 +391,7 @@ export async function responderSimulado(request: Request, schemaPath: string): P
         if (repartidor) repartidor.pedidosEnReparto = Math.max(0, repartidor.pedidosEnReparto - 1);
       }
       cambiarEstado(pedido, "CANCELADO");
+      descartarTrabajos(pedido);
       return json(pedido);
     }
 

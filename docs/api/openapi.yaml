@@ -830,7 +830,9 @@ paths:
         Si estaba EN_REPARTO el reparto se conserva como registro, pero desaparece de la lista del
         repartidor (que solo ve EN_REPARTO y ENTREGADO) y `POST /repartos/{id}/entregar` responde
         409. El cliente lo ve CANCELADO en el seguimiento. Cuenta en el histórico como
-        cancelado. Desde RECIBIDO se usa rechazar; desde ENTREGADO, RECHAZADO o CANCELADO, 409.
+        cancelado. Los tickets aún en cola (PENDIENTE) no se imprimen: pasan a ERROR con
+        `error: "Descartado: pedido anulado"`, sin marcar la impresora con error. Los ENVIADOS ya los
+        tiene el agente; si hubiera que reenviarlos, se descartan igual en vez de entregarse. Desde RECIBIDO se usa rechazar; desde ENTREGADO, RECHAZADO o CANCELADO, 409.
       responses:
         "200":
           description: Pedido cancelado
