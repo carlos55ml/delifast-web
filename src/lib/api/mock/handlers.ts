@@ -1,14 +1,14 @@
 import { rolDemoNavegador } from "@/lib/auth/demo";
 import { TEXTO_TIPO_INCIDENCIA } from "@/lib/formato";
 import type {
-  AltaMiembro, AltaNegocio, DatosMiembro, DatosMiNegocio, DatosNegocio, DatosProducto, EstadoIncidencia, EstadoPedido, FranjaHorario, NegocioAdmin,
+  AltaMiembro, AltaNegocio, DatosIngrediente, DatosMiembro, DatosMiNegocio, DatosNegocio, DatosProducto, LineaPedido, Modificacion, EstadoIncidencia, EstadoPedido, FranjaHorario, NegocioAdmin,
   MetodoPago, NuevoPedidoNegocio, PedidoNegocio, PerfilRepartidor, Problema, ProductoCarta, RepartoRepartidor, ResumenAdmin, TipoIncidencia,
 } from "../tipos";
 import { incidencias, localidades, negocios, repartidoresEnRuta } from "./datos";
 import { estadisticasSimuladas } from "./estadisticas";
 import { actualizarImpresion, descartarTrabajos, encolarTrabajos, responderImpresion } from "./impresion";
 import { aDetalle, aFila, csv, filtrar, resumir, todosLosPedidos } from "./historico";
-import { carta, crearPedido, empleados, incidenciasNegocio, miNegocio, pedidos, perfilNegocio, perfilRepartidor, programarIncidenciaSimulada, repartidores } from "./datosNegocio";
+import { carta, conIngredientes, crearPedido, empleados, ingredienteApi, ingredientes, ingredientesDeProducto, siguienteIdIngrediente, incidenciasNegocio, miNegocio, pedidos, perfilNegocio, perfilRepartidor, programarIncidenciaSimulada, repartidores } from "./datosNegocio";
 
 /**
  * Simulador de la API (estilo MSW): responde en el navegador a las rutas del contrato
@@ -69,7 +69,45 @@ function validarProducto(d: Partial<DatosProducto>): string[] {
   if (!d.nombre?.trim()) errores.push("nombre: no puede estar vacío");
   if (typeof d.precio !== "number" || !(d.precio >= 0) || d.precio > 999.99) errores.push("precio: debe estar entre 0 y 999,99");
   if (!carta.some((c) => c.id === d.categoriaId)) errores.push("categoriaId: la categoría no existe");
+  // Ingredientes (v0.19.0): del catálogo, sin repetir, y un extra con precio.
+  const vistos = new Set<number>();
+  for (const e of d.ingredientes ?? []) {
+    const i = ingredientes.find((x) => x.id === e.ingredienteId && x.activo);
+    if (!i || vistos.has(e.ingredienteId)) errores.push("ingredientes: hay un ingrediente repetido o que no es del negocio");
+    else if (e.tipo === "EXTRA" && i.precioExtra == null) errores.push(`ingredientes: ${i.nombre} no tiene precio y no puede ser extra`);
+    vistos.add(e.ingredienteId);
+  }
   return errores;
+}
+
+const ingredientesOrdenados = () => ingredientes.filter((i) => i.activo).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+
+function validarIngrediente(d: Partial<DatosIngrediente>, editando?: number): Response | undefined {
+  const errores: string[] = [];
+  if (!d.nombre?.trim()) errores.push("nombre: no puede estar vacío");
+  else if (d.nombre.trim().length > 60) errores.push("nombre: máximo 60 caracteres");
+  if (d.precioExtra != null && !(d.precioExtra >= 0 && d.precioExtra <= 99.99)) errores.push("precioExtra: debe estar entre 0 y 99,99");
+  if (errores.length) return problema(400, "Datos de entrada no válidos", { errores });
+  if (ingredientes.some((i) => i.activo && i.id !== editando && i.nombre.toLowerCase() === d.nombre!.trim().toLowerCase()))
+    return problema(409, `Ya tienes un ingrediente llamado ${d.nombre!.trim()}`);
+}
+
+/** Línea del pedido con sus cambios, validada como en el backend (CestaPedido). */
+function lineaConCambios(producto: ProductoCarta, l: { cantidad: number; sin?: number[] | null; extras?: number[] | null }): LineaPedido | string {
+  const p = conIngredientes(producto);
+  const de = (tipo: "BASE" | "EXTRA") => (p.ingredientes ?? []).filter((i) => i.tipo === tipo);
+  for (const id of l.sin ?? []) if (!de("BASE").some((i) => i.ingredienteId === id)) return `${p.nombre} no lleva el ingrediente ${id}: no se puede quitar`;
+  for (const id of l.extras ?? []) {
+    const extra = de("EXTRA").find((i) => i.ingredienteId === id);
+    if (!extra) return `${p.nombre} no ofrece el extra ${id}`;
+    if (!extra.disponible) return `El extra ${extra.nombre} está agotado`;
+  }
+  const modificaciones: Modificacion[] = [
+    ...de("BASE").filter((i) => l.sin?.includes(i.ingredienteId)).map((i) => ({ tipo: "SIN" as const, ingredienteId: i.ingredienteId, nombre: i.nombre, precio: 0 })),
+    ...de("EXTRA").filter((i) => l.extras?.includes(i.ingredienteId)).map((i) => ({ tipo: "EXTRA" as const, ingredienteId: i.ingredienteId, nombre: i.nombre, precio: i.precioExtra ?? 0 })),
+  ];
+  const precioUnitario = Math.round((p.precio + modificaciones.reduce((s, m) => s + m.precio, 0)) * 100) / 100;
+  return { nombreProducto: p.nombre, precioUnitario, cantidad: l.cantidad, importe: Math.round(precioUnitario * l.cantidad * 100) / 100, modificaciones };
 }
 
 const todosLosProductos = () => carta.flatMap((c) => c.productos);
@@ -245,7 +283,47 @@ export async function responderSimulado(request: Request, schemaPath: string): P
     }
 
     case "GET /negocio/carta":
-      return json([...carta].sort((a, b) => a.orden - b.orden));
+      return json([...carta].sort((a, b) => a.orden - b.orden).map((c) => ({ ...c, productos: c.productos.map(conIngredientes) })));
+
+    case "GET /negocio/ingredientes":
+      return json(ingredientesOrdenados().map(ingredienteApi));
+
+    case "POST /negocio/ingredientes": {
+      const d = (await request.json()) as DatosIngrediente;
+      const error = validarIngrediente(d);
+      if (error) return error;
+      const nuevo = { id: siguienteIdIngrediente(), nombre: d.nombre.trim(), precioExtra: d.precioExtra ?? null, disponible: d.disponible ?? true, activo: true };
+      ingredientes.push(nuevo);
+      return json(ingredienteApi(nuevo), 201, { Location: `/negocio/ingredientes/${nuevo.id}` });
+    }
+
+    case "PUT /negocio/ingredientes/{id}": {
+      const i = ingredientes.find((x) => x.id === id && x.activo);
+      if (!i) return problema(404, `No existe el ingrediente ${id}`);
+      const d = (await request.json()) as DatosIngrediente;
+      const error = validarIngrediente(d, id);
+      if (error) return error;
+      const comoExtra = ingredienteApi(i).productosExtra;
+      if (d.precioExtra == null && comoExtra > 0)
+        return problema(409, `${i.nombre} es extra en ${comoExtra} productos: quítalo de ellos antes de quitarle el precio`);
+      Object.assign(i, { nombre: d.nombre.trim(), precioExtra: d.precioExtra ?? null, disponible: d.disponible ?? i.disponible });
+      return json(ingredienteApi(i));
+    }
+
+    case "PATCH /negocio/ingredientes/{id}/disponible": {
+      const i = ingredientes.find((x) => x.id === id && x.activo);
+      if (!i) return problema(404, `No existe el ingrediente ${id}`);
+      i.disponible = ((await request.json()) as { disponible: boolean }).disponible;
+      return json(ingredienteApi(i));
+    }
+
+    case "DELETE /negocio/ingredientes/{id}": {
+      const i = ingredientes.find((x) => x.id === id && x.activo);
+      if (!i) return problema(404, `No existe el ingrediente ${id}`);
+      i.activo = false;
+      for (const [p, lista] of ingredientesDeProducto) ingredientesDeProducto.set(p, lista.filter((e) => e.ingredienteId !== id));
+      return new Response(null, { status: 204 });
+    }
 
     case "POST /negocio/categorias":
     case "PUT /negocio/categorias/{id}": {
@@ -289,7 +367,8 @@ export async function responderSimulado(request: Request, schemaPath: string): P
         fotoUrl: archivo ? urlLocal(archivo) : datos.quitarFoto ? null : (anterior?.fotoUrl ?? null),
       };
       guardarProducto(producto);
-      return json(producto, anterior ? 200 : 201);
+      if (datos.ingredientes) ingredientesDeProducto.set(producto.id, datos.ingredientes.map(({ ingredienteId, tipo }) => ({ ingredienteId, tipo })));
+      return json(conIngredientes(producto), anterior ? 200 : 201);
     }
 
     case "DELETE /negocio/productos/{id}": {
@@ -303,7 +382,7 @@ export async function responderSimulado(request: Request, schemaPath: string): P
       const producto = todosLosProductos().find((p) => p.id === id);
       if (!producto) return problema(404, `No existe el producto ${id}`);
       producto.disponible = ((await request.json()) as { disponible: boolean }).disponible;
-      return json(producto);
+      return json(conIngredientes(producto));
     }
 
     case "PATCH /negocio/abierto": {
@@ -330,12 +409,19 @@ export async function responderSimulado(request: Request, schemaPath: string): P
       if (errores.length) return problema(400, "Datos de entrada no válidos", { errores });
       if (!miNegocio.abierto) return problema(422, `${miNegocio.nombre} está cerrado ahora mismo`);
       const productos = carta.flatMap((c) => c.productos);
-      const lineas = [];
+      const lineas: LineaPedido[] = [];
       for (const l of d.lineas) {
         const producto = productos.find((p) => p.id === l.productoId);
         if (!producto) return problema(422, `El producto ${l.productoId} no está en la carta de ${miNegocio.nombre}`);
         if (!producto.disponible) return problema(422, `${producto.nombre} está agotado`);
-        lineas.push({ nombreProducto: producto.nombre, precioUnitario: producto.precio, cantidad: l.cantidad, importe: Math.round(producto.precio * l.cantidad * 100) / 100 });
+        const linea = lineaConCambios(producto, l);
+        if (typeof linea === "string") return problema(422, linea);
+        // Como el backend: la misma línea (producto y cambios) repetida se suma.
+        const igual = lineas.find((x) => x.nombreProducto === linea.nombreProducto && JSON.stringify(x.modificaciones) === JSON.stringify(linea.modificaciones));
+        if (igual) {
+          igual.cantidad += linea.cantidad;
+          igual.importe = Math.round(igual.precioUnitario * igual.cantidad * 100) / 100;
+        } else lineas.push(linea);
       }
       const subtotal = lineas.reduce((s, l) => s + l.importe, 0);
       if (subtotal < miNegocio.pedidoMinimo) return problema(422, `El pedido mínimo de ${miNegocio.nombre} es de ${miNegocio.pedidoMinimo} €`);

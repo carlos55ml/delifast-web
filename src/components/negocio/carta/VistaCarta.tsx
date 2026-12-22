@@ -7,12 +7,13 @@ import { Interruptor } from "@/components/ui/Interruptor";
 import { ModalConfirmar } from "@/components/ui/ModalConfirmar";
 import { EstadoTabla } from "@/components/ui/Tarjeta";
 import { api, datos } from "@/lib/api/client";
-import type { CategoriaCarta, ProductoCarta } from "@/lib/api/tipos";
+import type { CategoriaCarta, IngredienteNegocio, ProductoCarta } from "@/lib/api/tipos";
 import { euros, plural } from "@/lib/formato";
 import { useConsulta } from "@/lib/useConsulta";
 import { CabeceraNegocio } from "../CabeceraNegocio";
 import { FormularioCategoria } from "./FormularioCategoria";
 import { FormularioProducto } from "./FormularioProducto";
+import { VistaIngredientes } from "./VistaIngredientes";
 
 const tarjeta = "flex flex-col rounded-2xl bg-white px-4 py-4 shadow-tarjeta md:px-6 md:py-5";
 const botonIcono = "cursor-pointer rounded-md p-0.5 hover:bg-neutro-fondo focus-visible:outline-2 focus-visible:outline-marca-rojo";
@@ -20,14 +21,18 @@ const botonIcono = "cursor-pointer rounded-md p-0.5 hover:bg-neutro-fondo focus-
 /** N03 Carta: categorías a la izquierda y productos de la elegida a la derecha (RF-17). */
 export function VistaCarta() {
   const { datos: carta, error, recargar, fijar } = useConsulta(() => datos(api.GET("/negocio/carta")), []);
-  const [elegidaId, setElegidaId] = useState<number>();
+  // Catálogo de ingredientes (v0.19.0): lo usan N03c y el formulario de producto (N19).
+  const ingredientes = useConsulta(() => datos(api.GET("/negocio/ingredientes")), []);
+  /** Id de la categoría elegida, o "ingredientes" para N03c. */
+  const [elegidaId, setElegidaId] = useState<number | "ingredientes">();
   const [formCategoria, setFormCategoria] = useState<{ categoria?: CategoriaCarta }>();
   const [formProducto, setFormProducto] = useState<{ producto?: ProductoCarta }>();
   const [borrarCategoria, setBorrarCategoria] = useState<CategoriaCarta>();
   const [borrarProducto, setBorrarProducto] = useState<ProductoCarta>();
   const [errorDisponible, setErrorDisponible] = useState<string>();
 
-  const elegida = carta?.find((c) => c.id === elegidaId) ?? carta?.[0];
+  const verIngredientes = elegidaId === "ingredientes";
+  const elegida = verIngredientes ? undefined : carta?.find((c) => c.id === elegidaId) ?? carta?.[0];
   const totalProductos = carta?.reduce((s, c) => s + c.productos.length, 0) ?? 0;
   const subtitulo = carta && `${plural(carta.length, "categoría")} · ${plural(totalProductos, "producto")}`;
 
@@ -88,9 +93,31 @@ export function VistaCarta() {
                   );
                 })}
               </ul>
+              {/* N03c: entrada al catálogo de ingredientes, separada de las categorías. */}
+              <div className="mt-2 border-t border-neutro-borde pt-2">
+                <button
+                  type="button"
+                  onClick={() => setElegidaId("ingredientes")}
+                  aria-current={verIngredientes ? "true" : undefined}
+                  className={`flex w-full cursor-pointer items-center justify-between rounded-[0.625rem] px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-marca-rojo ${
+                    verIngredientes ? "bg-marca-rojo-claro texto-destacado text-marca-rojo" : "texto-normal hover:bg-neutro-fondo"
+                  }`}
+                >
+                  Ingredientes y extras
+                  <span className="texto-pequeno text-neutro-texto-secundario">{ingredientes.datos?.length ?? ""}</span>
+                </button>
+              </div>
             </section>
 
             <section aria-labelledby="titulo-productos" className={`${tarjeta} min-w-0 flex-1`}>
+              {verIngredientes ? (
+                <VistaIngredientes
+                  ingredientes={ingredientes.datos}
+                  onCambio={(lista) => ingredientes.fijar(() => lista)}
+                  onRecargarCarta={recargar}
+                />
+              ) : (
+              <>
               <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
                 <div className="flex items-center gap-2">
                   <h2 id="titulo-productos" className="texto-subtitulo">{elegida?.nombre ?? "Productos"}</h2>
@@ -194,6 +221,8 @@ export function VistaCarta() {
                   <p className="py-6 texto-normal text-neutro-texto-secundario">Esta categoría aún no tiene productos.</p>
                 )}
               </div>
+              </>
+              )}
             </section>
           </>
         )}
@@ -214,11 +243,16 @@ export function VistaCarta() {
         producto={formProducto?.producto}
         categorias={carta ?? []}
         categoriaInicial={elegida?.id}
+        ingredientes={ingredientes.datos ?? []}
+        onIngredienteCreado={(i: IngredienteNegocio) =>
+          ingredientes.fijar((lista = []) => [...lista, i].sort((a, b) => a.nombre.localeCompare(b.nombre, "es")))
+        }
         onCerrar={() => setFormProducto(undefined)}
         onGuardado={(p) => {
           guardarProducto(p);
           setElegidaId(p.categoriaId);
           setFormProducto(undefined);
+          ingredientes.recargar(); // cambian los "usado en"
         }}
       />
       <ModalConfirmar

@@ -12,7 +12,7 @@ import { api, datos } from "@/lib/api/client";
 import { config } from "@/lib/config";
 import { imprimirPedidoEnNavegador } from "@/lib/impresion";
 import type { PedidoNegocio } from "@/lib/api/tipos";
-import { TEXTO_ESTADO_PEDIDO, TEXTO_METODO_PAGO, TEXTO_TIPO_INCIDENCIA, refPedido, euros, hora } from "@/lib/formato";
+import { TEXTO_ESTADO_PEDIDO, TEXTO_METODO_PAGO, TEXTO_TIPO_INCIDENCIA, refPedido, euros, hora, textoCambios } from "@/lib/formato";
 import { useIncidencias } from "../IncidenciasContexto";
 import { useNegocio } from "../NegocioContexto";
 import { SeccionTickets, useImpresorasActivas } from "./SeccionTickets";
@@ -122,7 +122,10 @@ function Contenido({ pedido, ocupado, onCerrar, onAccion, onAsignar }: Parameter
 
           <h3 className="texto-subtitulo">Productos</h3>
           {pedido.lineas.map((l, i) => (
-            <Fila key={i} izquierda={`${l.cantidad}× ${l.nombreProducto}`} derecha={euros(l.importe)} />
+            <div key={i} className="flex flex-col gap-0.5">
+              <Fila izquierda={`${l.cantidad}× ${l.nombreProducto}`} derecha={euros(l.importe)} />
+              {l.modificaciones?.length ? <p className="texto-pequeno text-neutro-texto-secundario">{textoCambios(l.modificaciones)}</p> : null}
+            </div>
           ))}
           {pedido.nota && (
             <p className="flex items-center gap-2.5 rounded-[0.625rem] bg-estado-nota-fondo px-3 py-2.5 texto-normal">

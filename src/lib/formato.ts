@@ -18,9 +18,31 @@ export function euros(importe: number): string {
   return formatoEuros.format(importe);
 }
 
-/** "2× Hamburguesa clásica · 1× Patatas fritas" */
+/** "2× Hamburguesa clásica (sin cebolla, + bacon) · 1× Patatas fritas" */
 export function resumenLineas(lineas: LineaPedido[]): string {
-  return lineas.map((l) => `${l.cantidad}× ${l.nombreProducto}`).join(" · ");
+  return lineas
+    .map((l) => {
+      const cambios = textoCambios(l.modificaciones, { conPrecio: false, separador: ", ", minusculas: true });
+      return `${l.cantidad}× ${l.nombreProducto}${cambios ? ` (${cambios})` : ""}`;
+    })
+    .join(" · ");
+}
+
+/**
+ * Cambios de una línea (v0.19.0): "Sin cebolla · + Bacon (1,00 €)". Primero lo quitado y
+ * después los extras, como los manda el backend. Vacío si la línea no tiene cambios.
+ */
+export function textoCambios(
+  modificaciones: { tipo: "SIN" | "EXTRA"; nombre: string; precio?: number | null }[] | undefined,
+  { conPrecio = true, separador = " · ", minusculas = false } = {},
+): string {
+  return (modificaciones ?? [])
+    .map((m) => {
+      const nombre = minusculas ? m.nombre.toLowerCase() : m.nombre;
+      if (m.tipo === "SIN") return `${minusculas ? "sin" : "Sin"} ${minusculas ? nombre : nombre.toLowerCase()}`;
+      return `+ ${nombre}${conPrecio && m.precio ? ` (${euros(m.precio)})` : ""}`;
+    })
+    .join(separador);
 }
 
 export const TEXTO_ESTADO_PEDIDO: Record<EstadoPedido, string> = {

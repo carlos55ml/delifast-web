@@ -1,4 +1,4 @@
-import type { CambioEstado, CategoriaCarta, EmpleadoNegocio, IncidenciaNegocio, EstadoPedido, FranjaHorario, LineaPedido, MetodoPago, MiNegocio, PedidoNegocio, Perfil, RepartidorNegocio } from "../tipos";
+import type { CambioEstado, CategoriaCarta, EmpleadoNegocio, IncidenciaNegocio, EstadoPedido, FranjaHorario, IngredienteNegocio, LineaPedido, MetodoPago, MiNegocio, Modificacion, PedidoNegocio, Perfil, ProductoCarta, RepartidorNegocio, TipoIngrediente } from "../tipos";
 import { PRIMER_ID_PEPE, codigoPedido, localidades, negocios, numeroPepe } from "./datos";
 
 export { codigoPedido };
@@ -112,6 +112,50 @@ export const carta: CategoriaCarta[] = [
   ]),
 ];
 
+/** Catálogo de ingredientes (v0.19.0). `productosBase`/`productosExtra` se calculan al responder. */
+export type IngredienteSimulado = Omit<IngredienteNegocio, "productosBase" | "productosExtra"> & { activo: boolean };
+let siguienteIngrediente = 1;
+const ing = (nombre: string, precioExtra: number | null = null, disponible = true): IngredienteSimulado =>
+  ({ id: siguienteIngrediente++, nombre, precioExtra, disponible, activo: true });
+export const ingredientes: IngredienteSimulado[] = [
+  ing("Lechuga"), ing("Tomate"), ing("Cebolla"), ing("Queso", 0.7), ing("Mayonesa"), ing("Huevo"),
+  ing("Bacon", 1), ing("Huevo frito", 0.8), ing("Jalapeños", 0.6, false), ing("Pimientos"),
+];
+export const siguienteIdIngrediente = () => siguienteIngrediente++;
+
+/** Ingredientes de cada producto, en su orden: id del producto → [id ingrediente, tipo]. */
+export const ingredientesDeProducto = new Map<number, { ingredienteId: number; tipo: TipoIngrediente }[]>();
+function ponerIngredientes(producto: string, baseNombres: string[], extrasNombres: string[]) {
+  const p = carta.flatMap((c) => c.productos).find((x) => x.nombre === producto)!;
+  const id = (n: string) => ingredientes.find((i) => i.nombre === n)!.id;
+  ingredientesDeProducto.set(p.id, [
+    ...baseNombres.map((n) => ({ ingredienteId: id(n), tipo: "BASE" as const })),
+    ...extrasNombres.map((n) => ({ ingredienteId: id(n), tipo: "EXTRA" as const })),
+  ]);
+}
+ponerIngredientes("Hamburguesa clásica", ["Lechuga", "Tomate", "Cebolla", "Queso"], ["Bacon", "Huevo frito"]);
+ponerIngredientes("Hamburguesa doble", ["Queso", "Bacon", "Cebolla"], ["Huevo frito", "Jalapeños"]);
+ponerIngredientes("Hamburguesa de pollo", ["Lechuga", "Mayonesa"], ["Bacon", "Queso"]);
+ponerIngredientes("Menú DeliFast", ["Lechuga", "Tomate", "Cebolla", "Queso"], ["Bacon"]);
+ponerIngredientes("Bocadillo de lomo", ["Pimientos"], ["Queso", "Bacon"]);
+ponerIngredientes("Bocadillo vegetal", ["Lechuga", "Tomate", "Huevo", "Mayonesa"], []);
+
+/** El producto como lo devuelve la API: con sus ingredientes (base y después extras). */
+export function conIngredientes(p: ProductoCarta): ProductoCarta {
+  const lista = (ingredientesDeProducto.get(p.id) ?? [])
+    .map((e) => ({ e, i: ingredientes.find((x) => x.id === e.ingredienteId && x.activo) }))
+    .filter((x) => x.i)
+    .map(({ e, i }) => ({ ingredienteId: i!.id, nombre: i!.nombre, tipo: e.tipo, precioExtra: i!.precioExtra, disponible: i!.disponible }));
+  return { ...p, ingredientes: [...lista.filter((x) => x.tipo === "BASE"), ...lista.filter((x) => x.tipo === "EXTRA")] };
+}
+
+/** El ingrediente con cuántos productos (no borrados) lo usan. */
+export function ingredienteApi(i: IngredienteSimulado): IngredienteNegocio {
+  const usos = (tipo: TipoIngrediente) =>
+    carta.flatMap((c) => c.productos).filter((p) => ingredientesDeProducto.get(p.id)?.some((e) => e.ingredienteId === i.id && e.tipo === tipo)).length;
+  return { id: i.id, nombre: i.nombre, precioExtra: i.precioExtra, disponible: i.disponible, productosBase: usos("BASE"), productosExtra: usos("EXTRA") };
+}
+
 const CARTA: Record<string, number> = Object.fromEntries(carta.flatMap((c) => c.productos.map((p) => [p.nombre, p.precio])));
 
 export const GASTOS_ENVIO = 1.5;
@@ -124,6 +168,17 @@ export function lineas(...productos: [cantidad: number, nombre: string][]): Line
     cantidad,
     importe: redondear(CARTA[nombre]! * cantidad),
   }));
+}
+
+/** Copia en la línea los cambios elegidos (como el backend): "sin" a 0 € y extras sumados al precio. */
+export function conCambios(linea: LineaPedido, sin: string[], extras: string[]): LineaPedido {
+  const precio = (n: string) => ingredientes.find((i) => i.nombre === n)!.precioExtra ?? 0;
+  const modificaciones: Modificacion[] = [
+    ...sin.map((n) => ({ tipo: "SIN" as const, ingredienteId: ingredientes.find((i) => i.nombre === n)!.id, nombre: n, precio: 0 })),
+    ...extras.map((n) => ({ tipo: "EXTRA" as const, ingredienteId: ingredientes.find((i) => i.nombre === n)!.id, nombre: n, precio: precio(n) })),
+  ];
+  const precioUnitario = redondear(linea.precioUnitario + extras.reduce((s, n) => s + precio(n), 0));
+  return { ...linea, precioUnitario, importe: redondear(precioUnitario * linea.cantidad), modificaciones };
 }
 
 const haceMin = (min: number, base = Date.now()) => new Date(base - min * 60_000).toISOString();
@@ -208,7 +263,7 @@ export const pedidos: PedidoNegocio[] = [
   crearPedido({ cliente: "Carmen Ruiz", estado: "LISTO", haceMin: 20, pago: "EFECTIVO", lineas: lineas([2, "Bocadillo de lomo"], [1, "Patatas fritas"], [2, "Refresco de cola"]), direccion: "C/ Carrera 12, 2º B · Osuna", telefono: "677 845 120" }),
   crearPedido({ cliente: "María López", estado: "EN_PREPARACION", haceMin: 15, pago: "EFECTIVO", lineas: lineas([1, "Hamburguesa doble"], [1, "Aros de cebolla"]), direccion: "Plaza Mayor 2 · Osuna", telefono: "654 778 019" }),
   crearPedido({ cliente: "Lucía Ramírez", estado: "RECIBIDO", haceMin: 8, pago: "EFECTIVO", lineas: lineas([2, "Hamburguesa clásica"], [1, "Patatas fritas"], [2, "Refresco de cola"]), direccion: "C/ Asistente 17 · Osuna", telefono: "698 120 455" }),
-  crearPedido({ cliente: "Antonio Pérez", estado: "RECIBIDO", haceMin: 3, pago: "TARJETA", lineas: lineas([1, "Menú DeliFast"], [1, "Nuggets (6 uds.)"], [1, "Refresco de cola"]), direccion: "Av. de la Constitución 8, 1º A · Osuna", telefono: "612 345 678", nota: "Sin cebolla en el menú, por favor." }),
+  crearPedido({ cliente: "Antonio Pérez", estado: "RECIBIDO", haceMin: 3, pago: "TARJETA", lineas: [conCambios(lineas([1, "Menú DeliFast"])[0]!, ["Cebolla"], ["Bacon"]), ...lineas([1, "Nuggets (6 uds.)"], [1, "Refresco de cola"])], direccion: "Av. de la Constitución 8, 1º A · Osuna", telefono: "612 345 678", nota: "Llamar al timbre, por favor." }),
   // Ya entregado hoy por Juan (sale en "Entregados" de su vista). Va al final para no mover los números de N01.
   // Pedido por teléfono (RF-32) ya en reparto con Juan: etiqueta "Teléfono" en N01, R01 y R07.
   crearPedido({ cliente: "Pablo Ruiz", estado: "EN_REPARTO", haceMin: 28, pago: "TARJETA", lineas: lineas([1, "Hamburguesa clásica"], [1, "Patatas fritas"]), direccion: "C/ Gordillo 5 · Osuna", telefono: "688 201 334", repartidor: juan, creadoPor: "Pepe García" }),

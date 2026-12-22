@@ -1,3 +1,4 @@
+import { textoCambios } from "@/lib/formato";
 import type { CambioEstado, EstadoPedido, LineaPedido, MetodoPago, PedidoHistorico, PedidoHistoricoDetalle, PedidoNegocio, ResumenHistorico } from "../tipos";
 import { incidencias, negocios, numeroPepe } from "./datos";
 import { GASTOS_ENVIO, codigoPedido, incidenciasNegocio, lineas, miNegocio, pedidos, repartidores } from "./datosNegocio";
@@ -288,7 +289,7 @@ export function csv(lista: Pasado[], { admin, porProducto }: { admin: boolean; p
   };
   const cabecera = [
     "Pedido", ...(admin ? ["Negocio", "Localidad"] : []), "Fecha", "Hora", "Cliente", "Teléfono", "Dirección", "Origen",
-    ...(porProducto ? ["Producto", "Cantidad", "Precio unitario", "Importe"] : ["Unidades", "Subtotal", "Gastos de envío", "Total"]),
+    ...(porProducto ? ["Producto", "Cambios", "Cantidad", "Precio unitario", "Importe"] : ["Unidades", "Subtotal", "Gastos de envío", "Total"]),
     "Pago", "Repartidor", "Estado",
   ];
   const filas = lista.flatMap((x) => {
@@ -298,7 +299,7 @@ export function csv(lista: Pasado[], { admin, porProducto }: { admin: boolean; p
     const comun = [p.codigo, ...(admin ? [n.nombre, n.localidad.nombre] : []), fecha, hora, p.cliente.nombre, p.telefonoContacto, p.direccionEntrega, p.origen === "NEGOCIO" ? "Teléfono" : "App"];
     const final = [p.metodoPago === "TARJETA" ? "Tarjeta" : "Efectivo", p.reparto?.repartidor.nombre ?? "", TEXTO_ESTADO[p.estado]];
     return porProducto
-      ? p.lineas.map((l) => [...comun, l.nombreProducto, String(l.cantidad), l.precioUnitario, l.importe, ...final])
+      ? p.lineas.map((l) => [...comun, l.nombreProducto, textoCambios(l.modificaciones, { conPrecio: false, separador: ", ", minusculas: true }), String(l.cantidad), l.precioUnitario, l.importe, ...final])
       : [[...comun, String(p.lineas.reduce((s, l) => s + l.cantidad, 0)), p.subtotal, p.gastosEnvio, p.total, ...final]];
   });
   return "\uFEFF" + [cabecera, ...filas].map((f) => f.map(celda).join(";")).join("\r\n") + "\r\n";

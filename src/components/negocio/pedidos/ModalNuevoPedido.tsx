@@ -10,12 +10,43 @@ import { Modal } from "@/components/ui/Modal";
 import { SelectorCantidad } from "@/components/ui/SelectorCantidad";
 import { api, datos, erroresPorCampo } from "@/lib/api/client";
 import type { MetodoPago, MiNegocio, PedidoNegocio, ProductoCarta } from "@/lib/api/tipos";
-import { euros } from "@/lib/formato";
+import { euros, textoCambios } from "@/lib/formato";
 import { useConsulta } from "@/lib/useConsulta";
 import { useNegocio } from "../NegocioContexto";
 
 type Campo = "nombreCliente" | "telefono" | "calle";
 type Errores = Partial<Record<Campo | "lineas", string>>;
+
+/** Una línea del pedido (v0.19.0): el mismo producto con cambios distintos son líneas distintas. */
+type Linea = { productoId: number; cantidad: number; sin: number[]; extras: number[] };
+
+const clave = (l: Pick<Linea, "productoId" | "sin" | "extras">) =>
+  `${l.productoId}|${[...l.sin].sort((a, b) => a - b).join(",")}|${[...l.extras].sort((a, b) => a - b).join(",")}`;
+
+/** Añade la línea sumándola a otra igual si ya existe. */
+function juntar(lineas: Linea[], nueva: Linea): Linea[] {
+  const k = clave(nueva);
+  return lineas.some((l) => clave(l) === k)
+    ? lineas.map((l) => (clave(l) === k ? { ...l, cantidad: l.cantidad + nueva.cantidad } : l))
+    : [...lineas, nueva];
+}
+
+const base = (p: ProductoCarta) => (p.ingredientes ?? []).filter((i) => i.tipo === "BASE");
+const extras = (p: ProductoCarta) => (p.ingredientes ?? []).filter((i) => i.tipo === "EXTRA");
+const personalizable = (p: ProductoCarta) => (p.ingredientes ?? []).length > 0;
+
+/** Precio de una unidad: el del producto más los extras elegidos (lo mismo que calcula el backend). */
+function precioUnidad(p: ProductoCarta, extrasElegidos: number[]): number {
+  return redondear(p.precio + extras(p).filter((i) => extrasElegidos.includes(i.ingredienteId)).reduce((s, i) => s + (i.precioExtra ?? 0), 0));
+}
+
+/** Los cambios de una línea con el formato del resto de la web ("Sin cebolla · + Bacon (1,00 €)"). */
+function cambiosDe(p: ProductoCarta, l: Linea): string {
+  return textoCambios([
+    ...base(p).filter((i) => l.sin.includes(i.ingredienteId)).map((i) => ({ tipo: "SIN" as const, nombre: i.nombre })),
+    ...extras(p).filter((i) => l.extras.includes(i.ingredienteId)).map((i) => ({ tipo: "EXTRA" as const, nombre: i.nombre, precio: i.precioExtra })),
+  ]);
+}
 
 /**
  * N09 Nuevo pedido (RF-32, CU-07): pedido por teléfono o en mostrador, sin cuenta de cliente.
@@ -46,28 +77,44 @@ function Formulario({ onCerrar, onCreado }: { onCerrar: () => void; onCreado: (p
   const { negocio } = useNegocio();
   const { datos: carta, error: errorCarta, recargar } = useConsulta(() => datos(api.GET("/negocio/carta")), []);
   const [categoria, setCategoria] = useState<number>();
-  const [cantidades, setCantidades] = useState<Map<number, number>>(new Map());
+  const [lineas, setLineas] = useState<Linea[]>([]);
+  /** Panel "Personalizar" (N09b): producto y, al editar, la línea que se sustituye. */
+  const [personalizando, setPersonalizando] = useState<{ productoId: number; indice?: number }>();
   const [nota, setNota] = useState("");
   const [pago, setPago] = useState<MetodoPago>("EFECTIVO");
   const [errores, setErrores] = useState<Errores>({});
   const [errorGeneral, setErrorGeneral] = useState<string>();
   const [enviando, setEnviando] = useState(false);
 
-  const productos = (carta ?? []).flatMap((c) => c.productos);
-  const elegidos = productos.filter((p) => cantidades.has(p.id));
-  const subtotal = redondear(elegidos.reduce((s, p) => s + p.precio * cantidades.get(p.id)!, 0));
+  const productos = new Map((carta ?? []).flatMap((c) => c.productos).map((p) => [p.id, p]));
+  const subtotal = redondear(lineas.reduce((s, l) => {
+    const p = productos.get(l.productoId);
+    return p ? s + precioUnidad(p, l.extras) * l.cantidad : s;
+  }, 0));
   const gastosEnvio = negocio?.gastosEnvio ?? 0;
   const faltaParaMinimo = negocio ? redondear(negocio.pedidoMinimo - subtotal) : 0;
 
+  /** − / + de la fila del producto: cambia la línea sin cambios de ese producto. */
   function cambiarCantidad(id: number, cantidad: number) {
-    setCantidades((actual) => {
-      const copia = new Map(actual);
-      if (cantidad <= 0) copia.delete(id);
-      else copia.set(id, cantidad);
-      return copia;
+    const k = clave({ productoId: id, sin: [], extras: [] });
+    setLineas((actual) => {
+      if (cantidad <= 0) return actual.filter((l) => clave(l) !== k);
+      return actual.some((l) => clave(l) === k)
+        ? actual.map((l) => (clave(l) === k ? { ...l, cantidad } : l))
+        : [...actual, { productoId: id, cantidad, sin: [], extras: [] }];
     });
     setErrores((e) => ({ ...e, lineas: undefined }));
   }
+
+  function guardarPersonalizada(nueva: Linea) {
+    const indice = personalizando?.indice;
+    setLineas((actual) => juntar(indice === undefined ? actual : actual.filter((_, i) => i !== indice), nueva));
+    setPersonalizando(undefined);
+    setErrores((e) => ({ ...e, lineas: undefined }));
+  }
+
+  const cantidadSinCambios = (id: number) => lineas.find((l) => l.productoId === id && !l.sin.length && !l.extras.length)?.cantidad ?? 0;
+  const enPanel = personalizando && productos.get(personalizando.productoId);
 
   async function crear(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -79,7 +126,12 @@ function Formulario({ onCerrar, onCreado }: { onCerrar: () => void; onCreado: (p
       calle: texto("calle"),
       metodoPago: pago,
       nota: nota.trim() || null,
-      lineas: elegidos.map((p) => ({ productoId: p.id, cantidad: cantidades.get(p.id)! })),
+      lineas: lineas.map((l) => ({
+        productoId: l.productoId,
+        cantidad: l.cantidad,
+        ...(l.sin.length ? { sin: l.sin } : {}),
+        ...(l.extras.length ? { extras: l.extras } : {}),
+      })),
     };
 
     const nuevos: Errores = {};
@@ -147,9 +199,24 @@ function Formulario({ onCerrar, onCreado }: { onCerrar: () => void; onCreado: (p
             </div>
             <ul className="flex max-h-[16.5rem] flex-col overflow-y-auto">
               {visibles.flatMap((c) => c.productos).map((p) => (
-                <FilaProducto key={p.id} producto={p} cantidad={cantidades.get(p.id) ?? 0} onCambiar={(n) => cambiarCantidad(p.id, n)} />
+                <FilaProducto
+                  key={p.id}
+                  producto={p}
+                  cantidad={cantidadSinCambios(p.id)}
+                  onCambiar={(n) => cambiarCantidad(p.id, n)}
+                  onPersonalizar={personalizable(p) ? () => setPersonalizando({ productoId: p.id }) : undefined}
+                />
               ))}
             </ul>
+            {enPanel && (
+              <PanelPersonalizar
+                key={`${enPanel.id}-${personalizando.indice ?? "nueva"}`}
+                producto={enPanel}
+                inicial={personalizando.indice === undefined ? undefined : lineas[personalizando.indice]}
+                onAceptar={guardarPersonalizada}
+                onCancelar={() => setPersonalizando(undefined)}
+              />
+            )}
           </>
         )}
         {errores.lineas && <p role="alert" className="texto-etiqueta text-estado-error">{errores.lineas}</p>}
@@ -157,10 +224,35 @@ function Formulario({ onCerrar, onCreado }: { onCerrar: () => void; onCreado: (p
 
       <aside aria-labelledby="resumen-titulo" className="flex flex-col gap-3 rounded-2xl bg-neutro-fondo p-4 md:p-5">
         <h3 id="resumen-titulo" className="texto-subtitulo">Resumen del pedido</h3>
-        {elegidos.length === 0 && <p className="texto-pequeno text-neutro-texto-secundario">Todavía no hay productos.</p>}
-        {elegidos.map((p) => (
-          <Fila key={p.id} izquierda={`${cantidades.get(p.id)}× ${p.nombre}`} derecha={euros(p.precio * cantidades.get(p.id)!)} />
-        ))}
+        {lineas.length === 0 && <p className="texto-pequeno text-neutro-texto-secundario">Todavía no hay productos.</p>}
+        {lineas.map((l, indice) => {
+          const p = productos.get(l.productoId);
+          if (!p) return null;
+          const cambios = cambiosDe(p, l);
+          return (
+            <div key={clave(l)} className="flex flex-col gap-0.5">
+              <Fila izquierda={`${l.cantidad}× ${p.nombre}`} derecha={euros(precioUnidad(p, l.extras) * l.cantidad)} />
+              {cambios && <p className="texto-pequeno text-neutro-texto-secundario">{cambios}</p>}
+              <div className="flex gap-3 texto-pequeno">
+                {personalizable(p) && (
+                  <button type="button" onClick={() => setPersonalizando({ productoId: p.id, indice })} className="cursor-pointer text-marca-rojo underline-offset-2 hover:underline">
+                    Editar
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLineas((actual) => actual.filter((_, i) => i !== indice));
+                    setPersonalizando(undefined);
+                  }}
+                  className="cursor-pointer text-neutro-texto-secundario underline-offset-2 hover:underline"
+                >
+                  Quitar
+                </button>
+              </div>
+            </div>
+          );
+        })}
 
         <label className="flex flex-col gap-1.5">
           <span className="texto-etiqueta text-neutro-texto-secundario">Nota (opcional)</span>
@@ -168,7 +260,7 @@ function Formulario({ onCerrar, onCreado }: { onCerrar: () => void; onCreado: (p
             value={nota}
             onChange={(e) => setNota(e.target.value)}
             maxLength={500}
-            placeholder="Sin cebolla en un menú"
+            placeholder="Ej.: llamar al timbre"
             className="h-[3.25rem] w-full rounded-xl border border-neutro-borde bg-white px-4 texto-normal outline-none placeholder:text-neutro-texto-secundario focus:border-2 focus:border-marca-rojo focus:px-[0.9375rem]"
           />
         </label>
@@ -185,7 +277,7 @@ function Formulario({ onCerrar, onCreado }: { onCerrar: () => void; onCreado: (p
         <Fila izquierda="Subtotal" derecha={euros(subtotal)} />
         <Fila izquierda="Gastos de envío" derecha={euros(gastosEnvio)} />
         <Fila izquierda="Total" derecha={euros(redondear(subtotal + gastosEnvio))} destacada />
-        {elegidos.length > 0 && faltaParaMinimo > 0 && (
+        {lineas.length > 0 && faltaParaMinimo > 0 && (
           <p className="texto-pequeno text-estado-aviso-texto">Faltan {euros(faltaParaMinimo)} para el pedido mínimo ({euros(negocio!.pedidoMinimo)}).</p>
         )}
         {errorGeneral && <p role="alert" className="rounded-[0.625rem] bg-marca-rojo-claro px-3 py-2 texto-pequeno text-estado-error">{errorGeneral}</p>}
@@ -214,7 +306,13 @@ function AvisoZona({ negocio }: { negocio: MiNegocio }) {
   );
 }
 
-function FilaProducto({ producto: p, cantidad, onCambiar }: { producto: ProductoCarta; cantidad: number; onCambiar: (n: number) => void }) {
+function FilaProducto({ producto: p, cantidad, onCambiar, onPersonalizar }: {
+  producto: ProductoCarta;
+  /** Unidades sin cambios (las personalizadas van en su propia línea del resumen). */
+  cantidad: number;
+  onCambiar: (n: number) => void;
+  onPersonalizar?: () => void;
+}) {
   return (
     <li className="flex items-center justify-between gap-4 border-b border-neutro-borde py-3">
       <div className="flex min-w-0 flex-col gap-0.5">
@@ -223,6 +321,9 @@ function FilaProducto({ producto: p, cantidad, onCambiar }: { producto: Producto
       </div>
       <div className="flex shrink-0 items-center gap-4">
         <p className="texto-destacado">{euros(p.precio)}</p>
+        {p.disponible && onPersonalizar && (
+          <Boton tipo="fantasma" onClick={onPersonalizar} aria-label={`Personalizar ${p.nombre}`}>Personalizar</Boton>
+        )}
         {!p.disponible ? (
           <span className="w-[5rem] text-center texto-etiqueta text-neutro-texto-secundario">Agotado</span>
         ) : cantidad > 0 ? (
@@ -232,6 +333,81 @@ function FilaProducto({ producto: p, cantidad, onCambiar }: { producto: Producto
         )}
       </div>
     </li>
+  );
+}
+
+/**
+ * N09b Personalizar: casillas de los ingredientes (marcados; desmarcar = quitar) y de los
+ * extras (con su precio; agotados visibles pero sin poder marcarlos), cantidad y botón con
+ * el importe. Se dibuja debajo de la lista de productos.
+ */
+function PanelPersonalizar({ producto: p, inicial, onAceptar, onCancelar }: {
+  producto: ProductoCarta;
+  inicial?: Linea;
+  onAceptar: (l: Linea) => void;
+  onCancelar: () => void;
+}) {
+  const [sin, setSin] = useState<number[]>(inicial?.sin ?? []);
+  const [conExtras, setConExtras] = useState<number[]>(inicial?.extras ?? []);
+  const [cantidad, setCantidad] = useState(inicial?.cantidad ?? 1);
+  const alternar = (lista: number[], id: number) => (lista.includes(id) ? lista.filter((x) => x !== id) : [...lista, id]);
+  const importe = precioUnidad(p, conExtras) * cantidad;
+
+  return (
+    <section aria-labelledby="personalizar-titulo" className="flex flex-col gap-3 rounded-2xl border-2 border-marca-rojo bg-white p-4">
+      <h4 id="personalizar-titulo" className="texto-destacado">Personalizar {p.nombre}</h4>
+      {base(p).length > 0 && (
+        <fieldset className="flex flex-col gap-1">
+          <legend className="pb-1 texto-etiqueta text-neutro-texto-secundario">Ingredientes (desmarca para quitar)</legend>
+          {base(p).map((i) => {
+            const quitado = sin.includes(i.ingredienteId);
+            return (
+              <label key={i.ingredienteId} className="flex cursor-pointer items-center gap-2 py-1 texto-normal">
+                <input type="checkbox" checked={!quitado} onChange={() => setSin((l) => alternar(l, i.ingredienteId))} className="size-4 accent-marca-rojo" />
+                <span className={quitado ? "text-neutro-texto-secundario line-through" : ""}>{i.nombre}</span>
+              </label>
+            );
+          })}
+        </fieldset>
+      )}
+      {extras(p).length > 0 && (
+        <fieldset className="flex flex-col gap-1">
+          <legend className="pb-1 texto-etiqueta text-neutro-texto-secundario">Extras</legend>
+          {extras(p).map((i) => (
+            <label key={i.ingredienteId} className={`flex items-center gap-2 py-1 texto-normal ${i.disponible ? "cursor-pointer" : "cursor-not-allowed opacity-50"}`}>
+              <input
+                type="checkbox"
+                disabled={!i.disponible}
+                checked={conExtras.includes(i.ingredienteId)}
+                onChange={() => setConExtras((l) => alternar(l, i.ingredienteId))}
+                className="size-4 accent-marca-rojo"
+              />
+              <span className="flex-1">{i.nombre}</span>
+              <span className="texto-pequeno text-neutro-texto-secundario">{i.disponible ? `+${euros(i.precioExtra ?? 0)}` : "Agotado"}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SelectorCantidad cantidad={cantidad} onCambiar={(n) => setCantidad(Math.min(50, Math.max(1, n)))} nombre={p.nombre} />
+        <div className="flex gap-2">
+          <Boton tipo="fantasma" onClick={onCancelar}>Cancelar</Boton>
+          <Boton
+            onClick={() =>
+              onAceptar({
+                productoId: p.id,
+                cantidad,
+                // En el orden del producto, como los devuelve el backend.
+                sin: base(p).map((i) => i.ingredienteId).filter((id) => sin.includes(id)),
+                extras: extras(p).map((i) => i.ingredienteId).filter((id) => conExtras.includes(id)),
+              })
+            }
+          >
+            {inicial ? "Guardar" : "Añadir"} · {euros(importe)}
+          </Boton>
+        </div>
+      </div>
+    </section>
   );
 }
 

@@ -12,7 +12,7 @@ import { api, datos } from "@/lib/api/client";
 import type { EstadoPedido, PedidoHistoricoDetalle, PedidoNegocio } from "@/lib/api/tipos";
 import {
   TEXTO_ESTADO_INCIDENCIA, TEXTO_ESTADO_PEDIDO, TEXTO_METODO_PAGO, TEXTO_ORIGEN_INCIDENCIA, TEXTO_TIPO_INCIDENCIA,
-  refPedido, euros, fechaHoraCorta, hora,
+  refPedido, euros, fechaHoraCorta, hora, textoCambios,
 } from "@/lib/formato";
 import { useConsulta } from "@/lib/useConsulta";
 import { SeccionTickets } from "../negocio/pedidos/SeccionTickets";
@@ -97,7 +97,10 @@ function Contenido({ ambito, id, onCerrar }: { ambito: Ambito; id: number; onCer
 
           <h3 className="mt-1 texto-subtitulo">Productos</h3>
           {pedido.lineas.map((l, i) => (
-            <Fila key={i} izquierda={`${l.cantidad}× ${l.nombreProducto}`} derecha={euros(l.importe)} />
+            <div key={i} className="flex flex-col gap-0.5">
+              <Fila izquierda={`${l.cantidad}× ${l.nombreProducto}`} derecha={euros(l.importe)} />
+              {l.modificaciones?.length ? <p className="texto-pequeno text-neutro-texto-secundario">{textoCambios(l.modificaciones)}</p> : null}
+            </div>
           ))}
           {pedido.nota && (
             <p className="flex items-center gap-2.5 rounded-[0.625rem] bg-estado-nota-fondo px-3 py-2.5 texto-normal">

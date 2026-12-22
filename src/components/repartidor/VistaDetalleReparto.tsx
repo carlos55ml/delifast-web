@@ -10,7 +10,7 @@ import { Icono } from "@/components/ui/Icono";
 import { EstadoTabla } from "@/components/ui/Tarjeta";
 import { api, datos } from "@/lib/api/client";
 import type { RepartoRepartidor } from "@/lib/api/tipos";
-import { refPedido, euros, hora } from "@/lib/formato";
+import { refPedido, euros, hora, textoCambios } from "@/lib/formato";
 import { useConsulta } from "@/lib/useConsulta";
 import { CabeceraMovil } from "./CabeceraMovil";
 import { HojaConfirmarEntrega } from "./HojaConfirmarEntrega";
@@ -98,7 +98,10 @@ export function VistaDetalleReparto() {
         <section aria-labelledby="titulo-productos" className={tarjeta}>
           <h2 id="titulo-productos" className="texto-subtitulo">Pedido {refPedido(p)} · {unidades} {unidades === 1 ? "producto" : "productos"}</h2>
           {p.lineas.map((l, i) => (
-            <div key={i} className="flex justify-between gap-4 texto-normal"><span>{l.cantidad}× {l.nombreProducto}</span><span>{euros(l.importe)}</span></div>
+            <div key={i} className="flex flex-col gap-0.5">
+              <div className="flex justify-between gap-4 texto-normal"><span>{l.cantidad}× {l.nombreProducto}</span><span>{euros(l.importe)}</span></div>
+              {l.modificaciones?.length ? <p className="texto-pequeno text-neutro-texto-secundario">{textoCambios(l.modificaciones)}</p> : null}
+            </div>
           ))}
           <div className="h-px bg-neutro-borde" />
           <div className="flex justify-between texto-pequeno"><span>Subtotal</span><span>{euros(p.subtotal)}</span></div>

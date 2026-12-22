@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: DeliFast API
-  version: 0.18.0
+  version: 0.19.0
   description: |
     Contrato REST de la API de DeliFast (Spring Boot). Es la fuente de verdad compartida
     entre `DeliFast_Web` (que genera sus tipos con `npm run api:types`) y `DeliFast_Backend`
@@ -48,6 +48,18 @@ info:
       se acepta igual. El panel gestiona ordenadores e impresoras en `/negocio/impresion/**`
       (cambios solo el dueño, `es_dueno`; lecturas, reimprimir y ver estado cualquier persona del
       negocio). En la demo (`config.demo` de la web) no hay agente: la web usa `window.print()`.
+    - Ingredientes y extras (v0.19.0): cada negocio tiene un **catálogo común de ingredientes**
+      (`/negocio/ingredientes`). Un ingrediente sin `precioExtra` solo se puede quitar; con precio
+      (0 incluido) un producto lo puede ofrecer como extra. `disponible = false` lo agota como
+      extra en todos los productos a la vez. Cada producto marca qué ingredientes lleva de base
+      (`BASE`, el cliente los quita gratis) y cuáles ofrece como extra (`EXTRA`, se pagan). Al
+      pedir, cada línea puede llevar `sin` y `extras` (ids de ingrediente); el backend los
+      valida contra el producto y `precioUnitario` de la línea pasa a ser precio del producto +
+      extras. La misma hamburguesa con cambios distintos son dos líneas. El pedido guarda una
+      copia de cada cambio (`modificaciones`: tipo, nombre y precio), así que los pedidos ya
+      hechos, sus tickets y sus reimpresiones no cambian si la carta cambia. Los campos nuevos
+      son opcionales: los clientes antiguos siguen pidiendo sin personalizar. La nota del
+      pedido se mantiene para lo demás.
 servers:
   - url: http://localhost:8080
     description: Desarrollo local
@@ -58,7 +70,7 @@ tags:
   - name: Localidades
   - name: Administración
   - name: Negocio · Carta
-    description: Categorías y productos del negocio del token (N03, RF-17).
+    description: Categorías, productos e ingredientes del negocio del token (N03, N03c, N19, RF-17).
   - name: Negocio · Configuración
     description: Datos, logo, horario y apertura del negocio del token (N07, RF-18).
   - name: Negocio · Equipo
@@ -647,6 +659,106 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ProductoCarta" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /negocio/ingredientes:
+    get:
+      tags: [Negocio · Carta]
+      operationId: listarIngredientes
+      summary: Catálogo de ingredientes del negocio (N03c)
+      description: Ingredientes no borrados por nombre, con cuántos productos los usan de base y como extra.
+      responses:
+        "200":
+          description: Catálogo
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/IngredienteNegocio" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+    post:
+      tags: [Negocio · Carta]
+      operationId: crearIngrediente
+      summary: Nuevo ingrediente en el catálogo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosIngrediente" }
+      responses:
+        "201":
+          description: Ingrediente creado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IngredienteNegocio" }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+
+  /negocio/ingredientes/{id}:
+    parameters:
+      - $ref: "#/components/parameters/IngredienteId"
+    put:
+      tags: [Negocio · Carta]
+      operationId: editarIngrediente
+      summary: Editar nombre, precio como extra y disponible de un ingrediente
+      description: |
+        Los pedidos ya hechos no cambian (guardan su copia). 409 si el nombre ya existe o si se
+        quita el precio a un ingrediente que algún producto ofrece como extra. Sin `disponible`
+        se conserva el actual.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosIngrediente" }
+      responses:
+        "200":
+          description: Ingrediente actualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IngredienteNegocio" }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+    delete:
+      tags: [Negocio · Carta]
+      operationId: borrarIngrediente
+      summary: Borrar un ingrediente (se quita de todos los productos)
+      description: Borrado lógico; los pedidos antiguos conservan su copia del nombre y el precio.
+      responses:
+        "204": { description: Borrado }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /negocio/ingredientes/{id}/disponible:
+    parameters:
+      - $ref: "#/components/parameters/IngredienteId"
+    patch:
+      tags: [Negocio · Carta]
+      operationId: cambiarDisponibleIngrediente
+      summary: Marcar un ingrediente como disponible o agotado en todos los productos
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [disponible]
+              properties:
+                disponible: { type: boolean }
+      responses:
+        "200":
+          description: Ingrediente actualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IngredienteNegocio" }
         "401": { $ref: "#/components/responses/NoAutenticado" }
         "403": { $ref: "#/components/responses/Prohibido" }
         "404": { $ref: "#/components/responses/NoEncontrado" }
@@ -2200,6 +2312,11 @@ components:
       in: path
       required: true
       schema: { type: integer, format: int64 }
+    IngredienteId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
     RepartoId:
       name: id
       in: path
@@ -2355,6 +2472,11 @@ components:
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problema" }
+    Conflicto:
+      description: Conflicto con el estado actual (p. ej. nombre repetido)
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problema" }
     EmailRegistrado:
       description: Ya existe una cuenta con ese email
       content:
@@ -2455,12 +2577,27 @@ components:
           type: array
           minItems: 1
           maxItems: 50
-          items:
-            type: object
-            required: [productoId, cantidad]
-            properties:
-              productoId: { type: integer, format: int64 }
-              cantidad: { type: integer, minimum: 1, maximum: 50 }
+          items: { $ref: "#/components/schemas/NuevaLineaPedido" }
+
+    NuevaLineaPedido:
+      type: object
+      description: |
+        Línea al crear un pedido (app o teléfono). `sin` y `extras` (v0.19.0) son opcionales:
+        ids de ingredientes de base que se quitan y de extras que se añaden. Deben ser del
+        producto (si no, 422) y un extra agotado da 422. Las líneas del mismo producto con los
+        mismos cambios se suman; el máximo de 50 unidades es por producto.
+      required: [productoId, cantidad]
+      properties:
+        productoId: { type: integer, format: int64 }
+        cantidad: { type: integer, minimum: 1, maximum: 50 }
+        sin:
+          type: [array, "null"]
+          maxItems: 30
+          items: { type: integer, format: int64 }
+        extras:
+          type: [array, "null"]
+          maxItems: 30
+          items: { type: integer, format: int64 }
 
     MetodoPago:
       type: string
@@ -2724,6 +2861,62 @@ components:
         disponible:
           type: boolean
           description: false = agotado; la app lo muestra pero no deja pedirlo (RF-06).
+        ingredientes:
+          type: array
+          description: (v0.19.0) Primero los de base y después los extras, en el orden del producto.
+          items: { $ref: "#/components/schemas/IngredienteDeProducto" }
+
+    IngredienteDeProducto:
+      type: object
+      required: [ingredienteId, nombre, tipo, disponible]
+      properties:
+        ingredienteId: { type: integer, format: int64 }
+        nombre: { type: string, examples: [Cebolla] }
+        tipo: { $ref: "#/components/schemas/TipoIngrediente" }
+        precioExtra: { type: [number, "null"], description: Precio del catálogo. Null = solo se puede quitar., examples: [1.0] }
+        disponible: { type: boolean, description: false = extra agotado. }
+
+    TipoIngrediente:
+      type: string
+      description: BASE = lo lleva el producto y el cliente lo puede quitar gratis. EXTRA = se añade pagando su precio.
+      enum: [BASE, EXTRA]
+
+    IngredienteNegocio:
+      type: object
+      required: [id, nombre, disponible, productosBase, productosExtra]
+      properties:
+        id: { type: integer, format: int64 }
+        nombre: { type: string, examples: [Bacon] }
+        precioExtra:
+          type: [number, "null"]
+          description: Precio como extra. Null = solo se puede quitar (la web muestra "—").
+          examples: [1.0]
+        disponible: { type: boolean, description: false = agotado como extra en todos los productos. }
+        productosBase: { type: integer, description: Productos no borrados que lo llevan de base. }
+        productosExtra: { type: integer, description: Productos no borrados que lo ofrecen como extra. }
+
+    DatosIngrediente:
+      type: object
+      required: [nombre]
+      properties:
+        nombre: { type: string, minLength: 1, maxLength: 60, description: Único en el catálogo del negocio (sin distinguir mayúsculas). }
+        precioExtra: { type: [number, "null"], minimum: 0, maximum: 99.99 }
+        disponible: { type: [boolean, "null"], description: Por defecto true al crear; al editar, null = no cambia. }
+
+    Modificacion:
+      type: object
+      description: |
+        (v0.19.0) Cambio de una línea de pedido, copiado al hacer el pedido. SIN = ingrediente de
+        base quitado (precio 0); EXTRA = añadido (su precio ya está sumado en `precioUnitario`).
+      required: [tipo, nombre, precio]
+      properties:
+        tipo: { type: string, enum: [SIN, EXTRA] }
+        ingredienteId:
+          type: [integer, "null"]
+          format: int64
+          description: Nulo si el ingrediente se borró después. Sirve para "Repetir pedido".
+        nombre: { type: string, examples: [Cebolla] }
+        precio: { type: number, examples: [0] }
 
     DatosProducto:
       type: object
@@ -2737,6 +2930,19 @@ components:
         quitarFoto:
           type: boolean
           description: Solo al editar. true borra la foto actual (si no llega una nueva).
+        ingredientes:
+          type: [array, "null"]
+          maxItems: 40
+          description: |
+            (v0.19.0) Lista completa de ingredientes del producto, en su orden. Cada ingrediente
+            una sola vez y del catálogo del negocio; un EXTRA necesita `precioExtra` en el
+            catálogo (si no, 400). Al editar, null u omitido = no se tocan.
+          items:
+            type: object
+            required: [ingredienteId, tipo]
+            properties:
+              ingredienteId: { type: integer, format: int64 }
+              tipo: { $ref: "#/components/schemas/TipoIngrediente" }
 
     FormularioProducto:
       type: object
@@ -2756,6 +2962,10 @@ components:
         precioUnitario: { type: number, examples: [8.5] }
         cantidad: { type: integer, minimum: 1 }
         importe: { type: number, description: precioUnitario × cantidad. }
+        modificaciones:
+          type: array
+          description: (v0.19.0) Primero lo quitado y después los extras. precioUnitario ya incluye los extras.
+          items: { $ref: "#/components/schemas/Modificacion" }
 
     CambioEstado:
       type: object
@@ -3191,6 +3401,26 @@ components:
         disponible:
           type: boolean
           description: false = agotado; se muestra pero no se puede pedir (RF-06).
+        ingredientes:
+          type: array
+          description: (v0.19.0) Ingredientes de base; el cliente los puede quitar gratis (`sin`).
+          items:
+            type: object
+            required: [id, nombre]
+            properties:
+              id: { type: integer, format: int64 }
+              nombre: { type: string, examples: [Cebolla] }
+        extras:
+          type: array
+          description: (v0.19.0) Extras que se pueden añadir pagando su precio. Uno agotado se ve pero no se puede elegir.
+          items:
+            type: object
+            required: [id, nombre, precio, disponible]
+            properties:
+              id: { type: integer, format: int64 }
+              nombre: { type: string, examples: [Bacon] }
+              precio: { type: number, examples: [1.0] }
+              disponible: { type: boolean }
 
     CartaCliente:
       type: object
@@ -3246,12 +3476,7 @@ components:
           type: array
           minItems: 1
           maxItems: 50
-          items:
-            type: object
-            required: [productoId, cantidad]
-            properties:
-              productoId: { type: integer, format: int64 }
-              cantidad: { type: integer, minimum: 1, maximum: 50 }
+          items: { $ref: "#/components/schemas/NuevaLineaPedido" }
 
     IncidenciaCliente:
       type: object
@@ -3305,8 +3530,12 @@ components:
                 format: int64
                 description: Nulo si el producto se borró después.
               nombreProducto: { type: string }
-              precioUnitario: { type: number }
+              precioUnitario: { type: number, description: Incluye los extras (v0.19.0). }
               cantidad: { type: integer }
+              modificaciones:
+                type: array
+                description: (v0.19.0) Lo quitado y los extras de la línea.
+                items: { $ref: "#/components/schemas/Modificacion" }
         historial:
           type: array
           description: Cambios de estado, del más antiguo al más reciente.
@@ -3700,5 +3929,18 @@ components:
           type: [string, "null"]
           description: Para agrupar en cocina. Null si el producto ya no existe.
           examples: [Hamburguesas]
-        precioUnitario: { type: [number, "null"], description: Null en COCINA. }
+        precioUnitario: { type: [number, "null"], description: Null en COCINA. Incluye los extras. }
         importe: { type: [number, "null"], description: Null en COCINA. }
+        modificaciones:
+          type: array
+          description: |
+            (v0.19.0) Lo quitado (SIN) y los extras (EXTRA) de la línea, en ese orden. Se imprimen
+            debajo de la línea en grande ("SIN cebolla", "+ Bacon"). `precio` es null en COCINA y
+            en SIN. Un ticket guardado antes de la v0.19.0 no trae el campo.
+          items:
+            type: object
+            required: [tipo, nombre]
+            properties:
+              tipo: { type: string, enum: [SIN, EXTRA] }
+              nombre: { type: string, examples: [Cebolla] }
+              precio: { type: [number, "null"], examples: [1.0] }

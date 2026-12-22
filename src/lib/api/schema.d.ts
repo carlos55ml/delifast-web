@@ -392,6 +392,74 @@ export interface paths {
         patch: operations["cambiarDisponibleProducto"];
         trace?: never;
     };
+    "/negocio/ingredientes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Catálogo de ingredientes del negocio (N03c)
+         * @description Ingredientes no borrados por nombre, con cuántos productos los usan de base y como extra.
+         */
+        get: operations["listarIngredientes"];
+        put?: never;
+        /** Nuevo ingrediente en el catálogo */
+        post: operations["crearIngrediente"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/negocio/ingredientes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IngredienteId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Editar nombre, precio como extra y disponible de un ingrediente
+         * @description Los pedidos ya hechos no cambian (guardan su copia). 409 si el nombre ya existe o si se
+         *     quita el precio a un ingrediente que algún producto ofrece como extra. Sin `disponible`
+         *     se conserva el actual.
+         */
+        put: operations["editarIngrediente"];
+        post?: never;
+        /**
+         * Borrar un ingrediente (se quita de todos los productos)
+         * @description Borrado lógico; los pedidos antiguos conservan su copia del nombre y el precio.
+         */
+        delete: operations["borrarIngrediente"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/negocio/ingredientes/{id}/disponible": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IngredienteId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Marcar un ingrediente como disponible o agotado en todos los productos */
+        patch: operations["cambiarDisponibleIngrediente"];
+        trace?: never;
+    };
     "/negocio/pedidos": {
         parameters: {
             query?: never;
@@ -1552,11 +1620,20 @@ export interface components {
             indicaciones?: string | null;
             metodoPago: components["schemas"]["MetodoPago"];
             nota?: string | null;
-            lineas: {
-                /** Format: int64 */
-                productoId: number;
-                cantidad: number;
-            }[];
+            lineas: components["schemas"]["NuevaLineaPedido"][];
+        };
+        /**
+         * @description Línea al crear un pedido (app o teléfono). `sin` y `extras` (v0.19.0) son opcionales:
+         *     ids de ingredientes de base que se quitan y de extras que se añaden. Deben ser del
+         *     producto (si no, 422) y un extra agotado da 422. Las líneas del mismo producto con los
+         *     mismos cambios se suman; el máximo de 50 unidades es por producto.
+         */
+        NuevaLineaPedido: {
+            /** Format: int64 */
+            productoId: number;
+            cantidad: number;
+            sin?: number[] | null;
+            extras?: number[] | null;
         };
         /**
          * @description Siempre se paga al repartidor en la entrega, en efectivo o con tarjeta (datáfono).
@@ -1773,6 +1850,68 @@ export interface components {
             fotoUrl?: string | null;
             /** @description false = agotado; la app lo muestra pero no deja pedirlo (RF-06). */
             disponible: boolean;
+            /** @description (v0.19.0) Primero los de base y después los extras, en el orden del producto. */
+            ingredientes?: components["schemas"]["IngredienteDeProducto"][];
+        };
+        IngredienteDeProducto: {
+            /** Format: int64 */
+            ingredienteId: number;
+            /** @example Cebolla */
+            nombre: string;
+            tipo: components["schemas"]["TipoIngrediente"];
+            /**
+             * @description Precio del catálogo. Null = solo se puede quitar.
+             * @example 1
+             */
+            precioExtra?: number | null;
+            /** @description false = extra agotado. */
+            disponible: boolean;
+        };
+        /**
+         * @description BASE = lo lleva el producto y el cliente lo puede quitar gratis. EXTRA = se añade pagando su precio.
+         * @enum {string}
+         */
+        TipoIngrediente: "BASE" | "EXTRA";
+        IngredienteNegocio: {
+            /** Format: int64 */
+            id: number;
+            /** @example Bacon */
+            nombre: string;
+            /**
+             * @description Precio como extra. Null = solo se puede quitar (la web muestra "—").
+             * @example 1
+             */
+            precioExtra?: number | null;
+            /** @description false = agotado como extra en todos los productos. */
+            disponible: boolean;
+            /** @description Productos no borrados que lo llevan de base. */
+            productosBase: number;
+            /** @description Productos no borrados que lo ofrecen como extra. */
+            productosExtra: number;
+        };
+        DatosIngrediente: {
+            /** @description Único en el catálogo del negocio (sin distinguir mayúsculas). */
+            nombre: string;
+            precioExtra?: number | null;
+            /** @description Por defecto true al crear; al editar */
+            disponible?: boolean | null;
+        };
+        /**
+         * @description (v0.19.0) Cambio de una línea de pedido, copiado al hacer el pedido. SIN = ingrediente de
+         *     base quitado (precio 0); EXTRA = añadido (su precio ya está sumado en `precioUnitario`).
+         */
+        Modificacion: {
+            /** @enum {string} */
+            tipo: "SIN" | "EXTRA";
+            /**
+             * Format: int64
+             * @description Nulo si el ingrediente se borró después. Sirve para "Repetir pedido".
+             */
+            ingredienteId?: number | null;
+            /** @example Cebolla */
+            nombre: string;
+            /** @example 0 */
+            precio: number;
         };
         DatosProducto: {
             /** Format: int64 */
@@ -1783,6 +1922,16 @@ export interface components {
             disponible: boolean;
             /** @description Solo al editar. true borra la foto actual (si no llega una nueva). */
             quitarFoto?: boolean;
+            /**
+             * @description (v0.19.0) Lista completa de ingredientes del producto, en su orden. Cada ingrediente
+             *     una sola vez y del catálogo del negocio; un EXTRA necesita `precioExtra` en el
+             *     catálogo (si no, 400). Al editar, null u omitido = no se tocan.
+             */
+            ingredientes?: {
+                /** Format: int64 */
+                ingredienteId: number;
+                tipo: components["schemas"]["TipoIngrediente"];
+            }[] | null;
         };
         FormularioProducto: {
             datos: components["schemas"]["DatosProducto"];
@@ -1803,6 +1952,8 @@ export interface components {
             cantidad: number;
             /** @description precioUnitario × cantidad. */
             importe: number;
+            /** @description (v0.19.0) Primero lo quitado y después los extras. precioUnitario ya incluye los extras. */
+            modificaciones?: components["schemas"]["Modificacion"][];
         };
         CambioEstado: {
             /** @description Nulo en el primer registro (creación del pedido). */
@@ -2236,6 +2387,23 @@ export interface components {
             fotoUrl?: string | null;
             /** @description false = agotado; se muestra pero no se puede pedir (RF-06). */
             disponible: boolean;
+            /** @description (v0.19.0) Ingredientes de base; el cliente los puede quitar gratis (`sin`). */
+            ingredientes?: {
+                /** Format: int64 */
+                id: number;
+                /** @example Cebolla */
+                nombre: string;
+            }[];
+            /** @description (v0.19.0) Extras que se pueden añadir pagando su precio. Uno agotado se ve pero no se puede elegir. */
+            extras?: {
+                /** Format: int64 */
+                id: number;
+                /** @example Bacon */
+                nombre: string;
+                /** @example 1 */
+                precio: number;
+                disponible: boolean;
+            }[];
         };
         CartaCliente: {
             negocio: components["schemas"]["NegocioCliente"];
@@ -2280,11 +2448,7 @@ export interface components {
             direccionId: number;
             metodoPago: components["schemas"]["MetodoPago"];
             nota?: string | null;
-            lineas: {
-                /** Format: int64 */
-                productoId: number;
-                cantidad: number;
-            }[];
+            lineas: components["schemas"]["NuevaLineaPedido"][];
         };
         /** @description Incidencia que el cliente comunicó, con la respuesta del negocio (RF-12). */
         IncidenciaCliente: {
@@ -2333,8 +2497,11 @@ export interface components {
                  */
                 productoId?: number | null;
                 nombreProducto: string;
+                /** @description Incluye los extras (v0.19.0). */
                 precioUnitario: number;
                 cantidad: number;
+                /** @description (v0.19.0) Lo quitado y los extras de la línea. */
+                modificaciones?: components["schemas"]["Modificacion"][];
             }[];
             /** @description Cambios de estado, del más antiguo al más reciente. */
             historial: {
@@ -2708,10 +2875,23 @@ export interface components {
              * @example Hamburguesas
              */
             categoria?: string | null;
-            /** @description Null en COCINA. */
+            /** @description Null en COCINA. Incluye los extras. */
             precioUnitario?: number | null;
             /** @description Null en COCINA. */
             importe?: number | null;
+            /**
+             * @description (v0.19.0) Lo quitado (SIN) y los extras (EXTRA) de la línea, en ese orden. Se imprimen
+             *     debajo de la línea en grande ("SIN cebolla", "+ Bacon"). `precio` es null en COCINA y
+             *     en SIN. Un ticket guardado antes de la v0.19.0 no trae el campo.
+             */
+            modificaciones?: {
+                /** @enum {string} */
+                tipo: "SIN" | "EXTRA";
+                /** @example Cebolla */
+                nombre: string;
+                /** @example 1 */
+                precio?: number | null;
+            }[];
         };
     };
     responses: {
@@ -2744,6 +2924,15 @@ export interface components {
         };
         /** @description El recurso no existe */
         NoEncontrado: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problema"];
+            };
+        };
+        /** @description Conflicto con el estado actual (p. ej. nombre repetido) */
+        Conflicto: {
             headers: {
                 [name: string]: unknown;
             };
@@ -2825,6 +3014,7 @@ export interface components {
         PedidoId: number;
         CategoriaId: number;
         ProductoId: number;
+        IngredienteId: number;
         RepartoId: number;
         IncidenciaId: number;
         /** @description Id de la cuenta (el de `auth.users` y `perfiles`). */
@@ -3557,6 +3747,141 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProductoCarta"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    listarIngredientes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Catálogo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngredienteNegocio"][];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+        };
+    };
+    crearIngrediente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosIngrediente"];
+            };
+        };
+        responses: {
+            /** @description Ingrediente creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngredienteNegocio"];
+                };
+            };
+            400: components["responses"]["Validacion"];
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            409: components["responses"]["Conflicto"];
+        };
+    };
+    editarIngrediente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IngredienteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosIngrediente"];
+            };
+        };
+        responses: {
+            /** @description Ingrediente actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngredienteNegocio"];
+                };
+            };
+            400: components["responses"]["Validacion"];
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            404: components["responses"]["NoEncontrado"];
+            409: components["responses"]["Conflicto"];
+        };
+    };
+    borrarIngrediente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IngredienteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Borrado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    cambiarDisponibleIngrediente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IngredienteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    disponible: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Ingrediente actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngredienteNegocio"];
                 };
             };
             401: components["responses"]["NoAutenticado"];
