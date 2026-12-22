@@ -177,7 +177,7 @@ export function VistaPedidos() {
           setAnuncio(`Pedido ${refPedido(pedido)} de ${pedido.cliente.nombre} creado en preparación`);
           recargarNegocio();
           // Los tickets salen al crearlo (DeliFast Print; en la demostración, el diálogo del navegador).
-          if (config.demo) imprimirPedidoEnNavegador(pedido, negocio).catch(() => {});
+          if (config.demo) imprimirPedidoEnNavegador(pedido, negocio, {}, "CREACION").catch(() => {});
         }}
       />
       <ModalAsignarRepartidor

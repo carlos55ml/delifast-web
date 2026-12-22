@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Boton } from "@/components/ui/Boton";
 import { CampoTexto } from "@/components/ui/CampoTexto";
 import { Chip } from "@/components/ui/Chip";
@@ -211,6 +211,8 @@ function Formulario({ onCerrar, onCreado }: { onCerrar: () => void; onCreado: (p
                 <Chip key={c.id} texto={c.nombre} seleccionado={categoria === c.id} onClick={() => setCategoria(c.id)} />
               ))}
             </div>
+            {/* N09d: el panel de personalizar flota encima de la lista de productos. */}
+            <div className="relative">
             <ul className="flex max-h-[16.5rem] flex-col overflow-y-auto">
               {visibles.flatMap((c) => c.productos).map((p) => (
                 <FilaProducto
@@ -231,6 +233,7 @@ function Formulario({ onCerrar, onCreado }: { onCerrar: () => void; onCreado: (p
                 onCancelar={() => setPersonalizando(undefined)}
               />
             )}
+            </div>
           </>
         )}
         {errores.lineas && <p role="alert" className="texto-etiqueta text-estado-error">{errores.lineas}</p>}
@@ -370,9 +373,25 @@ function PanelPersonalizar({ producto: p, inicial, onAceptar, onCancelar }: {
   const alternar = (lista: number[], id: number) => (lista.includes(id) ? lista.filter((x) => x !== id) : [...lista, id]);
   const importe = precioUnidad(p, { extras: conExtras, opciones: elecciones }) * cantidad;
   const falta = grupoSinElegir(p.grupos, elecciones);
+  const panel = useRef<HTMLElement>(null);
+  // Al abrirse flotando sobre la lista, el foco entra en el panel y se ve entero.
+  useEffect(() => {
+    panel.current?.focus();
+    panel.current?.scrollIntoView({ block: "nearest" });
+  }, []);
 
   return (
-    <section aria-labelledby="personalizar-titulo" className="flex flex-col gap-3 rounded-2xl border-2 border-marca-rojo bg-white p-4">
+    <section
+      ref={panel}
+      tabIndex={-1}
+      role="dialog"
+      aria-labelledby="personalizar-titulo"
+      onKeyDown={(e) => {
+        // Escape cierra solo el panel, no la ventana del pedido.
+        if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); onCancelar(); }
+      }}
+      className="absolute inset-x-0 -top-2 z-20 flex flex-col gap-3 rounded-2xl border-2 border-marca-rojo bg-white p-4 shadow-[0_12px_32px_rgba(0,0,0,0.18)] focus:outline-none"
+    >
       <div className="flex items-baseline justify-between gap-3">
         <h4 id="personalizar-titulo" className="texto-subtitulo">{p.nombre}</h4>
         <span className="texto-destacado">{euros(p.precio)}</span>

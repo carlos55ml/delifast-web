@@ -58,7 +58,7 @@ export function SeccionTickets({ pedido }: { pedido: PedidoNegocio }) {
     setError(undefined);
     try {
       await datos(api.POST("/negocio/pedidos/{id}/imprimir", { ...ruta, body: filtro }));
-      if (config.demo) await imprimirPedidoEnNavegador(pedido, negocio, filtro);
+      if (config.demo) await imprimirPedidoEnNavegador(pedido, negocio, filtro, "REIMPRESION");
       recargar();
     } catch (e) {
       setError({ texto: (e as Error).message, sinImpresoras: e instanceof ErrorApi && e.status === 409 });

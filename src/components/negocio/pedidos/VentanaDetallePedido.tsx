@@ -57,7 +57,11 @@ function Contenido({ pedido, ocupado, onCerrar, onAccion, onAsignar }: Parameter
   const aceptar = async () => {
     if (await onAccion(id, () => datos(api.POST("/pedidos/{id}/aceptar", { ...ruta, body: { tiempoEstimadoMin: tiempo } })))) {
       onCerrar();
-      if (config.demo) imprimirPedidoEnNavegador(pedido, negocio).catch(() => {});
+      if (config.demo) imprimirPedidoEnNavegador({
+        ...pedido,
+        tiempoEstimadoMin: tiempo,
+        historial: [...pedido.historial, { estadoAnterior: pedido.estado, estadoNuevo: "EN_PREPARACION", fecha: new Date().toISOString() }],
+      }, negocio).catch(() => {});
     }
   };
   const rechazar = async () => {

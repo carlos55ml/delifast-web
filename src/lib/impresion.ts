@@ -1,12 +1,13 @@
 import { api, datos } from "@/lib/api/client";
 import type { EstadoTrabajo, Impresora, MiNegocio, PedidoNegocio, SistemaOperativo, TipoTicket, TrabajoPedido } from "@/lib/api/tipos";
-import { euros, fechaHoraCorta, hora, refPedido, TEXTO_METODO_PAGO } from "@/lib/formato";
+import { fechaHoraCorta, hora } from "@/lib/formato";
+import { columnasPara, datosDePedido, datosDePrueba, lineasTicket, type LineaTicket, type Motivo } from "@/lib/ticketPrint";
 
 /**
  * Impresión de tickets (N14, N14b, N15-N18). En producción imprime el programa DeliFast Print
  * del local: la web solo pide los trabajos a la API y muestra su estado. En modo demostración
  * (config.demo) no hay programa: la web abre el diálogo de impresión del navegador con el ticket
- * en HTML de 80 mm (`imprimirEnNavegador`).
+ * con el mismo texto que imprimiría el programa (ticketPrint.ts).
  */
 
 export const TEXTO_TIPO_TICKET: Record<TipoTicket, string> = {
@@ -59,7 +60,7 @@ export const EN_CURSO: EstadoTrabajo[] = ["PENDIENTE", "ENVIADO"];
 // Modo demostración: ticket en el navegador
 // ---------------------------------------------------------------------------------------------
 
-type Ticket = { tipo: TipoTicket; pedido: PedidoNegocio; lineas: PedidoNegocio["lineas"]; copias: number };
+type Ticket = { tipo: TipoTicket; anchoPapel: number; lineas: PedidoNegocio["lineas"]; copias: number };
 
 /**
  * Tickets que sacaría DeliFast Print para este pedido con las impresoras de la demostración:
@@ -72,11 +73,11 @@ async function ticketsDemo(pedido: PedidoNegocio, filtro: { tipoTicket?: TipoTic
   const impresoras = agentes
     .flatMap((a) => a.impresoras)
     .filter((i): i is Impresora & { tipoTicket: TipoTicket } => i.activa && i.configurada && !!i.tipoTicket && (!filtro.impresoraId || i.id === filtro.impresoraId) && (!!filtro.impresoraId || !filtro.tipoTicket || i.tipoTicket === filtro.tipoTicket));
-  if (!impresoras.length) return filtro.tipoTicket === "COCINA" ? [] : [{ tipo: "COMPLETO", pedido, lineas: pedido.lineas, copias: 1 }];
+  if (!impresoras.length) return filtro.tipoTicket === "COCINA" ? [] : [{ tipo: "COMPLETO", anchoPapel: 80, lineas: pedido.lineas, copias: 1 }];
   return impresoras
     .map((i) => ({
       tipo: i.tipoTicket,
-      pedido,
+      anchoPapel: i.anchoPapel,
       copias: i.copias,
       // COCINA: solo sus categorías (lista vacía = todas).
       lineas: i.tipoTicket === "COCINA" && i.categoriaIds.length
@@ -86,70 +87,37 @@ async function ticketsDemo(pedido: PedidoNegocio, filtro: { tipoTicket?: TipoTic
     .filter((t) => t.lineas.length > 0);
 }
 
-/** Demostración: abre el diálogo de impresión del navegador con los tickets del pedido. */
-export async function imprimirPedidoEnNavegador(pedido: PedidoNegocio, negocio: MiNegocio | undefined, filtro: { tipoTicket?: TipoTicket | null; impresoraId?: number | null } = {}) {
+const negocioTicket = (n: MiNegocio | undefined) => (n ? { nombre: n.nombre, direccion: n.direccion, telefono: n.telefono } : null);
+
+/**
+ * Demostración: abre el diálogo de impresión del navegador con los tickets del pedido, maquetados
+ * igual que los imprime DeliFast Print (ticketPrint.ts).
+ */
+export async function imprimirPedidoEnNavegador(
+  pedido: PedidoNegocio,
+  negocio: MiNegocio | undefined,
+  filtro: { tipoTicket?: TipoTicket | null; impresoraId?: number | null } = {},
+  motivo: Motivo = "ACEPTACION",
+) {
   const tickets = await ticketsDemo(pedido, filtro);
-  imprimirHtml(tickets.flatMap((t) => Array.from({ length: t.copias }, () => htmlTicket(t, negocio))).join(""));
+  const html = tickets.flatMap((t) => {
+    const lineas = lineasTicket(t.tipo, motivo, t.anchoPapel, datosDePedido(pedido, t.lineas, t.tipo, negocioTicket(negocio)));
+    return Array.from({ length: Math.max(1, t.copias) }, () => htmlTicket(lineas, t.anchoPapel));
+  });
+  imprimirHtml(html.join(""), Math.max(58, ...tickets.map((t) => t.anchoPapel)));
 }
 
-/** Demostración: ticket de prueba de una impresora. */
-export function imprimirPruebaEnNavegador(impresora: { nombre: string; anchoPapel: number; tipoTicket: TipoTicket }) {
-  imprimirHtml(`<section class="ticket">
-    <p class="centro grande">DeliFast Print</p>
-    <p class="centro">Ticket de prueba</p>
-    <hr>
-    <p>Impresora: ${escapar(impresora.nombre)}</p>
-    <p>Tipo: ${TEXTO_TIPO_TICKET[impresora.tipoTicket]}</p>
-    <p>Papel: ${impresora.anchoPapel} mm</p>
-    <p>Acentos y símbolos: áéíóú ñ Ñ €</p>
-    <hr>
-    <p class="centro">${fechaHoraCorta(new Date().toISOString())}</p>
-  </section>`, impresora.anchoPapel);
+/** Demostración: el ticket de prueba de una impresora, el mismo que manda el backend a DeliFast Print. */
+export function imprimirPruebaEnNavegador(impresora: { nombre: string; anchoPapel: number; tipoTicket: TipoTicket }, negocio?: MiNegocio) {
+  const lineas = lineasTicket(impresora.tipoTicket, "PRUEBA", impresora.anchoPapel, datosDePrueba(impresora.tipoTicket, negocioTicket(negocio)));
+  imprimirHtml(htmlTicket(lineas, impresora.anchoPapel), impresora.anchoPapel);
 }
 
-function htmlTicket({ tipo, pedido, lineas }: Ticket, negocio: MiNegocio | undefined): string {
-  const ref = refPedido(pedido);
-  const cocina = tipo === "COCINA";
-  const filas = lineas
-    .map((l) => (cocina
-      ? `<tr><td class="cant grande">${l.cantidad}×</td><td class="grande">${escapar(l.nombreProducto)}</td></tr>`
-      : `<tr><td class="cant">${l.cantidad}×</td><td>${escapar(l.nombreProducto)}</td><td class="dcha">${euros(l.importe)}</td></tr>`)
-      // Cambios de la línea en grande debajo: "CARNE: POLLO" (v0.20.0), "SIN cebolla", "+ Bacon".
-      + (l.modificaciones ?? []).filter((m) => ["OPCION", "SIN", "EXTRA"].includes(m.tipo)).map((m) => {
-        const texto = m.tipo === "OPCION" ? `${(m.grupo ?? "").toUpperCase()}: ${m.nombre.toUpperCase()}`
-          : m.tipo === "SIN" ? `SIN ${m.nombre.toLowerCase()}` : `+ ${m.nombre}`;
-        const precio = !cocina && m.tipo !== "SIN" && m.precio ? euros(m.precio) : "";
-        return `<tr><td></td><td class="grande">${escapar(texto)}</td>${cocina ? "" : `<td class="dcha">${precio}</td>`}</tr>`;
-      }).join(""))
-    .join("");
-  const nota = pedido.nota ? `<p class="nota">NOTA: ${escapar(pedido.nota)}</p>` : "";
-  if (cocina) {
-    return `<section class="ticket">
-      <p class="centro">COCINA</p>
-      <p class="centro enorme">${escapar(ref)}</p>
-      <p class="centro">${hora(pedido.fechaCreacion)} · ${escapar(pedido.cliente.nombre)}${pedido.origen === "NEGOCIO" ? " · Teléfono" : ""}</p>
-      <hr><table>${filas}</table>${nota}
-    </section>`;
-  }
-  return `<section class="ticket">
-    ${negocio ? `<p class="centro grande">${escapar(negocio.nombre)}</p><p class="centro">${escapar(negocio.direccion)} · ${escapar(negocio.telefono)}</p>` : ""}
-    <hr>
-    <p class="grande">Pedido ${escapar(ref)}</p>
-    <p>${fechaHoraCorta(pedido.fechaCreacion)}${pedido.origen === "NEGOCIO" ? " · Teléfono" : " · App"}</p>
-    <hr>
-    <p><b>${escapar(pedido.cliente.nombre)}</b></p>
-    <p>${escapar(pedido.telefonoContacto)}</p>
-    <p>${escapar(pedido.direccionEntrega)}</p>
-    <hr><table>${filas}</table>${nota}
-    <hr>
-    <table>
-      <tr><td>Subtotal</td><td class="dcha">${euros(pedido.subtotal)}</td></tr>
-      <tr><td>Envío</td><td class="dcha">${euros(pedido.gastosEnvio)}</td></tr>
-      <tr class="grande"><td>TOTAL</td><td class="dcha">${euros(pedido.total)}</td></tr>
-    </table>
-    <p>Pago: ${TEXTO_METODO_PAGO[pedido.metodoPago]}, al repartidor</p>
-    <hr><p class="centro">Gracias por tu pedido · DeliFast</p>
-  </section>`;
+/** Un ticket: cada línea con sus columnas de caracteres, como en el papel. */
+function htmlTicket(lineas: LineaTicket[], anchoPapel: number): string {
+  const columnas = columnasPara(anchoPapel);
+  const filas = lineas.map((l) => `<div class="l ${l.estilo.toLowerCase()}"><span>${escapar(l.texto) || "&nbsp;"}</span></div>`).join("");
+  return `<section class="ticket" style="--columnas:${columnas};--papel:${anchoPapel - 6}mm">${filas}</section>`;
 }
 
 const escapar = (texto: string) =>
@@ -166,13 +134,16 @@ function imprimirHtml(cuerpo: string, anchoPapel = 80) {
   doc.open();
   doc.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Ticket</title><style>
     @page { size: ${anchoPapel}mm auto; margin: 3mm; }
-    body { margin: 0; font: 12px/1.35 "Courier New", monospace; color: #000; width: ${anchoPapel - 6}mm; }
-    .ticket { break-after: page; } .ticket:last-child { break-after: auto; }
-    p { margin: 0 0 2px; } hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
-    table { width: 100%; border-collapse: collapse; } td { vertical-align: top; padding: 1px 0; }
-    .cant { width: 3.2em; } .dcha { text-align: right; white-space: nowrap; } .centro { text-align: center; }
-    .grande { font-size: 15px; font-weight: bold; } .enorme { font-size: 26px; font-weight: bold; }
-    .nota { margin-top: 6px; font-weight: bold; }
+    body { margin: 0; color: #000; }
+    .ticket { break-after: page; width: var(--papel); font-family: "Courier New", Courier, monospace;
+      /* Courier mide 0,6 em de ancho: así caben justas las 48 (80 mm) o 32 (58 mm) columnas. */
+      font-size: calc(var(--papel) / var(--columnas) / 0.6); line-height: 1.25; }
+    .ticket:last-child { break-after: auto; }
+    .ticket + .ticket { margin-top: 6mm; }
+    .l { white-space: pre; overflow: hidden; }
+    .negrita, .alto, .grande { font-weight: bold; }
+    .alto { height: 2.5em; } .alto span { display: inline-block; transform: scaleY(2); transform-origin: top left; }
+    .grande { font-size: 2em; }
   </style></head><body>${cuerpo}</body></html>`);
   doc.close();
   const quitar = () => setTimeout(() => marco.remove(), 500);

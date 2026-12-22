@@ -10,6 +10,7 @@ import { EstadoTabla } from "@/components/ui/Tarjeta";
 import { api, datos } from "@/lib/api/client";
 import type { AgenteImpresion, DescargaAgente, Impresora, SistemaOperativo } from "@/lib/api/tipos";
 import { config } from "@/lib/config";
+import { useNegocio } from "@/components/negocio/NegocioContexto";
 import { TEXTO_SISTEMA, TEXTO_TIPO_TICKET, haceCuanto, imprimirPruebaEnNavegador, origenImpresora, sistemaDelNavegador } from "@/lib/impresion";
 import { useConsulta } from "@/lib/useConsulta";
 import { CabeceraNegocio } from "../../CabeceraNegocio";
@@ -40,6 +41,7 @@ export function VistaImpresoras() {
   const ruta = usePathname();
   const codigoUrl = useSearchParams().get("vincular") ?? undefined;
 
+  const { negocio } = useNegocio();
   const { datos: agentes, error, recargar, fijar } = useConsulta(() => datos(api.GET("/negocio/impresion/agentes")), []);
   const { datos: descarga } = useConsulta(() => datos(api.GET("/negocio/impresion/descarga")), []);
   const [vinculandoManual, setVinculando] = useState<{ codigo?: string }>();
@@ -78,7 +80,7 @@ export function VistaImpresoras() {
     setAviso(undefined);
     try {
       await datos(api.POST("/negocio/impresion/impresoras/{id}/prueba", { params: { path: { id: impresora.id } }, body: {} }));
-      if (config.demo) imprimirPruebaEnNavegador({ ...impresora, tipoTicket: impresora.tipoTicket ?? "COMPLETO" });
+      if (config.demo) imprimirPruebaEnNavegador({ ...impresora, tipoTicket: impresora.tipoTicket ?? "COMPLETO" }, negocio);
       setAviso({ texto: `Ticket de prueba enviado a ${impresora.nombre}.` });
     } catch (e) {
       setAviso({ error: true, texto: (e as Error).message });

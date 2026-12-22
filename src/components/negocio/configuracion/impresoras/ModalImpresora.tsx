@@ -10,6 +10,7 @@ import { SelectorCantidad } from "@/components/ui/SelectorCantidad";
 import { api, datos, erroresPorCampo } from "@/lib/api/client";
 import type { AgenteImpresion, AnchoPapel, Impresora, TipoTicket, TrabajoPedido } from "@/lib/api/tipos";
 import { config } from "@/lib/config";
+import { useNegocio } from "@/components/negocio/NegocioContexto";
 import { imprimirPruebaEnNavegador, origenImpresora } from "@/lib/impresion";
 import { useConsulta } from "@/lib/useConsulta";
 
@@ -45,6 +46,7 @@ function Formulario({ impresora, agente, onCerrar, onGuardada }: {
   onCerrar: () => void;
   onGuardada: (impresora: Impresora) => void;
 }) {
+  const { negocio } = useNegocio();
   const { datos: carta } = useConsulta(() => datos(api.GET("/negocio/carta")), []);
   const [nombre, setNombre] = useState(impresora.configurada ? impresora.nombre : "");
   const [tipo, setTipo] = useState<TipoTicket>(impresora.tipoTicket ?? "COMPLETO");
@@ -81,7 +83,7 @@ function Formulario({ impresora, agente, onCerrar, onGuardada }: {
     setErrorGeneral(undefined);
     try {
       setPrueba(await datos(api.POST("/negocio/impresion/impresoras/{id}/prueba", { params: { path: { id: impresora.id } }, body: { tipoTicket: tipo, anchoPapel: ancho } })));
-      if (config.demo) imprimirPruebaEnNavegador({ nombre: nombre.trim() || impresora.nombre, anchoPapel: ancho, tipoTicket: tipo });
+      if (config.demo) imprimirPruebaEnNavegador({ nombre: nombre.trim() || impresora.nombre, anchoPapel: ancho, tipoTicket: tipo }, negocio);
     } catch (e) {
       setErrorGeneral((e as Error).message);
     }
