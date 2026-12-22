@@ -1099,7 +1099,8 @@ export interface paths {
          * @description Crea la incidencia con `origen = CLIENTE` (ABIERTA); el negocio la ve al momento en N05. No
          *     cambia el estado del pedido. Tipos que puede usar el cliente: `FALTA_PRODUCTO`, `RETRASO`,
          *     `PRODUCTO_MAL_ESTADO` y `OTRA` (los otros son del repartidor). Errores 422: tipo del
-         *     repartidor, o pedido RECHAZADO o CANCELADO. Pedido de otro cliente: 404.
+         *     repartidor, o pedido ENTREGADO (v0.18.0), RECHAZADO o CANCELADO; en esos casos no se guarda
+         *     nada. Las incidencias ya comunicadas se siguen viendo con el GET. Pedido de otro cliente: 404.
          */
         post: operations["comunicarIncidenciaPedido"];
         delete?: never;
