@@ -52,7 +52,7 @@ export function VistaMisPedidos() {
   return (
     <>
       <CabeceraMovil titulo="Mis pedidos" subtitulo={perfil && `Asignados por ${perfil.negocio.nombre}`} derecha={<IndicadorDisponible />} />
-      <main className="flex flex-1 flex-col gap-3 p-4">
+      <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-4">
         {aviso && <Aviso onCerrar={() => setAviso(undefined)}>{aviso}</Aviso>}
         <div role="group" aria-label="Filtrar pedidos" className="flex gap-2 overflow-x-auto">
           {FILTROS.map((f, i) => (

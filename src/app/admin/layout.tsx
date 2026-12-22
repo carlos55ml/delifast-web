@@ -25,7 +25,7 @@ export default function LayoutAdmin({ children }: LayoutProps<"/admin">) {
       <div className="flex h-dvh">
         <BarraLateral etiqueta="Administración" secciones={secciones} descripcionUsuario="Administrador" />
         {/* Como en /negocio, la columna hace su propio scroll (el histórico desplaza solo su lista). */}
-        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-none">
           <AvisoModo />
           {children}
         </div>

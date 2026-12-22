@@ -51,7 +51,7 @@ export function VistaDetalleReparto() {
     return (
       <>
         <CabeceraMovil titulo="Pedido" izquierda={atras} />
-        <main className="p-4">
+        <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
           {error ? <EstadoTabla error onReintentar={recargar}>{error.message}</EstadoTabla> : <p className="texto-pequeno text-neutro-texto-secundario">Cargando…</p>}
         </main>
       </>
@@ -66,7 +66,7 @@ export function VistaDetalleReparto() {
   return (
     <>
       <CabeceraMovil titulo={`Pedido ${refPedido(p)}`} subtitulo={`Asignado a las ${hora(r.fechaAsignacion)} · ${p.cliente.nombre}`} izquierda={atras} />
-      <main className="flex flex-1 flex-col gap-3 p-4">
+      <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-4">
         <div className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-2">
             <EtiquetaEstado estado={r.estado} />
@@ -116,7 +116,7 @@ export function VistaDetalleReparto() {
         </section>
       </main>
 
-      <div className="sticky bottom-0 flex flex-col gap-2 border-t border-neutro-borde bg-white px-4 pt-3 pb-6">
+      <div className="flex shrink-0 flex-col gap-2 border-t border-neutro-borde bg-white px-4 pt-3 pb-6">
         {!entregado && <Boton tamano="grande" onClick={() => setHoja("entrega")}>Confirmar entrega</Boton>}
         <Boton tipo="fantasma" className="w-full" onClick={() => setHoja("incidencia")}>Comunicar incidencia</Boton>
       </div>

@@ -10,13 +10,14 @@ import { useUsuario } from "./UsuarioContexto";
  * "Cabecera web" de Figma. `acciones` va antes de la campana (el interruptor "Abierto" del negocio).
  * `campana` sustituye al icono decorativo (en el negocio, enlace a incidencias con punto rojo).
  * En el móvil: botón de menú a la izquierda, título y subtítulo en una línea cada uno, solo el
- * avatar a la derecha y las acciones en una segunda fila a lo ancho.
+ * avatar a la derecha y las acciones en una segunda fila a lo ancho. Se queda pegada arriba mientras
+ * la columna de contenido hace scroll.
  */
 export function Cabecera({ titulo, subtitulo, acciones, campana }: { titulo: string; subtitulo?: string; acciones?: ReactNode; campana?: ReactNode }) {
   const usuario = useUsuario();
   const menuAbierto = useMenuMovilAbierto();
   return (
-    <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-3 border-b border-neutro-borde bg-white px-4 py-3 md:h-20 md:flex-nowrap md:justify-between md:gap-6 md:px-8 md:py-0">
+    <header className="sticky top-0 z-30 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-3 border-b border-neutro-borde bg-white px-4 py-3 md:h-20 md:flex-nowrap md:justify-between md:gap-6 md:px-8 md:py-0">
       <button
         type="button"
         onClick={() => fijarMenuMovil(true)}

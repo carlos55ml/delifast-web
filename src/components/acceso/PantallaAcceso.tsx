@@ -4,7 +4,7 @@ import { Logo } from "@/components/ui/Logo";
 /** Plantilla de W00: panel de marca con degradado a la izquierda y el formulario a la derecha. */
 export function PantallaAcceso({ titulo, descripcion, children, pie }: { titulo: string; descripcion: string; children: ReactNode; pie?: ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-white md:flex-row">
+    <div className="flex h-dvh flex-col overflow-y-auto overscroll-none bg-white md:flex-row">
       <section className="degradado-marca flex flex-col justify-center gap-6 px-6 py-12 text-white md:flex-1 md:px-20">
         <Logo variante="blanco" tamano={65.64} />
         <p className="max-w-[28.75rem] texto-subtitulo">Panel para negocios, repartidores y administración de DeliFast.</p>

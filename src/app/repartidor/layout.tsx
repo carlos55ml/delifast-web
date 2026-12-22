@@ -12,13 +12,14 @@ export const viewport: Viewport = { themeColor: "#d63031" };
 
 /**
  * Zona /repartidor: vista móvil (PWA). En pantallas grandes se centra con el ancho de un móvil.
- * El proxy ya comprueba que el usuario es REPARTIDOR.
+ * Ocupa justo el alto de la pantalla: cabecera y barra inferior quietas y solo el <main> de cada
+ * pantalla hace scroll. El proxy ya comprueba que el usuario es REPARTIDOR.
  */
 export default function LayoutRepartidor({ children }: LayoutProps<"/repartidor">) {
   return (
     <ProveedorUsuario>
       <ProveedorPerfilRepartidor>
-      <div className="mx-auto flex min-h-dvh w-full max-w-[26.875rem] flex-col bg-neutro-fondo shadow-tarjeta">
+      <div className="mx-auto flex h-dvh w-full overflow-hidden max-w-[26.875rem] flex-col bg-neutro-fondo shadow-tarjeta">
         <AvisoModo />
         {children}
       </div>

@@ -57,6 +57,16 @@
   html { font-size: 112.5%; }
 }
 
+/*
+ * La página no hace scroll ni rebota: cada zona fija su alto a la pantalla (h-dvh) y desplaza solo
+ * su contenido, así la cabecera y la barra inferior no se mueven al arrastrar en el móvil. Con el
+ * documento quieto, iOS tampoco pinta su difuminado de borde de scroll bajo la barra de estado.
+ */
+html,
+body {
+  overscroll-behavior: none;
+}
+
 body {
   background: var(--color-neutro-fondo);
   color: var(--color-neutro-texto);
