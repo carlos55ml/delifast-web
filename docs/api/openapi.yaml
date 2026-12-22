@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: DeliFast API
-  version: 0.12.0
+  version: 0.13.0
   description: |
     Contrato REST de la API de DeliFast (Spring Boot). Es la fuente de verdad compartida
     entre `DeliFast_Web` (que genera sus tipos con `npm run api:types`) y `DeliFast_Backend`
@@ -40,6 +40,14 @@ info:
       el negocio y el repartidor (`#42`). `codigo` es único en toda la plataforma,
       `DF-<id negocio>-<numero con 6 cifras>` (`DF-3-000042`), y es el que se usa entre
       negocios (administración, exportaciones) y el que ve el cliente. Los asigna la base de datos.
+    - Impresión de tickets (v0.13.0, RF-35): el programa **DeliFast Print** (agente) corre en un
+      ordenador del negocio, se conecta saliendo a la API y usa `/agente/**` con su propio token
+      (`agenteToken`, no el JWT de Supabase). Al aceptar un pedido (RECIBIDO → EN_PREPARACION) o
+      al crearlo el negocio (RF-32) el backend crea, en la misma transacción, un trabajo por cada
+      impresora activa y configurada que tenga algo que imprimir; si no hay impresoras, el pedido
+      se acepta igual. El panel gestiona ordenadores e impresoras en `/negocio/impresion/**`
+      (cambios solo el dueño, `es_dueno`; lecturas, reimprimir y ver estado cualquier persona del
+      negocio). En la demo (`config.demo` de la web) no hay agente: la web usa `window.print()`.
 servers:
   - url: http://localhost:8080
     description: Desarrollo local
@@ -90,6 +98,19 @@ tags:
       Tiempo real: la web no recibe los pedidos por la API sino por Supabase Realtime
       (`postgres_changes` sobre `public.pedidos` con `negocio_id=eq.<id>`, filtrado además por RLS).
       Al recibir un cambio vuelve a pedir `GET /negocio/pedidos`.
+  - name: Negocio · Impresión
+    description: |
+      Impresión de tickets (RF-35): ordenadores con DeliFast Print (agentes), sus impresoras con el
+      tipo de ticket (COMPLETO o COCINA por categorías), reimpresión y estado de los tickets de un
+      pedido (N02, N10, N14, N14b, N15..N18). Agentes, impresoras y pruebas solo los cambia el
+      dueño (403 al resto). Cada impresora tiene su tipo; un pedido genera un trabajo por impresora
+      con algo que imprimir (una de COCINA sin líneas de sus categorías no recibe nada).
+  - name: Agente de impresión
+    description: |
+      API del programa DeliFast Print (P01..P03). Vinculación tipo "device code" sin
+      autenticación; el resto con `Authorization: Bearer dfp_<token>` (401 si se desvinculó: el
+      agente borra su token y vuelve a P01). El agente recibe los datos del ticket en JSON y genera
+      él el ESC/POS.
   - name: Cliente · Negocios
     description: Negocios y carta que ve el cliente en la app (RF-05, RF-06). Públicos.
   - name: Cliente · Direcciones
@@ -1549,6 +1570,479 @@ paths:
         "403": { $ref: "#/components/responses/Prohibido" }
         "404": { $ref: "#/components/responses/NoEncontrado" }
 
+  # ---------------------------------------------------------------------------
+  # Impresión de tickets (v0.13.0, RF-35). Diseño: plan/impresion/diseno-impresion.md
+  # ---------------------------------------------------------------------------
+  /negocio/pedidos/{id}/imprimir:
+    parameters:
+      - $ref: "#/components/parameters/PedidoId"
+    post:
+      tags: [Negocio · Impresión]
+      operationId: reimprimirPedido
+      summary: Reimprimir los tickets de un pedido (N02, N14, RF-35)
+      description: |
+        Cualquier persona del negocio (dueño o empleado). Crea trabajos de impresión con motivo
+        REIMPRESION. Sin cuerpo, o con todo a null, crea un trabajo por cada impresora activa y
+        configurada que tenga algo que imprimir (como al aceptar). Con `tipoTicket`, solo en las
+        impresoras de ese tipo. Con `impresoraId`, solo en esa impresora (y `tipoTicket` se ignora).
+        Se puede reimprimir en cualquier estado salvo RECIBIDO, RECHAZADO y CANCELADO.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SolicitudReimpresion" }
+      responses:
+        "202":
+          description: Trabajos creados; los imprimirá el agente en cuanto los recoja.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [trabajos]
+                properties:
+                  trabajos:
+                    type: array
+                    items: { $ref: "#/components/schemas/TrabajoPedido" }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409":
+          description: |
+            No hay ninguna impresora activa y configurada que pueda imprimir lo pedido (p. ej. sin
+            impresoras, o pedir COCINA y que ninguna línea sea de sus categorías). La web enlaza a
+            Configuración › Impresoras (N14b).
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problema" }
+        "422":
+          description: El pedido está en RECIBIDO, RECHAZADO o CANCELADO.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problema" }
+
+  /negocio/pedidos/{id}/impresion:
+    parameters:
+      - $ref: "#/components/parameters/PedidoId"
+    get:
+      tags: [Negocio · Impresión]
+      operationId: obtenerImpresionPedido
+      summary: Trabajos de impresión de un pedido (sección Tickets de N02, N10, N14, N14b)
+      description: Cualquier persona del negocio. Del más antiguo al más reciente.
+      responses:
+        "200":
+          description: Trabajos del pedido (lista vacía si no se ha impreso nada)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [resumen, trabajos]
+                properties:
+                  resumen: { $ref: "#/components/schemas/ResumenImpresion" }
+                  trabajos:
+                    type: array
+                    items: { $ref: "#/components/schemas/TrabajoPedido" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /negocio/impresion/agentes:
+    get:
+      tags: [Negocio · Impresión]
+      operationId: listarAgentesImpresion
+      summary: Ordenadores vinculados y sus impresoras (N15, N17, RF-35)
+      description: |
+        Cualquier persona del negocio puede verlos; solo el dueño los cambia. Lista vacía → la web
+        muestra N15 (sin configurar). Solo agentes no revocados, por fecha de vinculación.
+      responses:
+        "200":
+          description: Agentes del negocio
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AgenteImpresion" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+
+  /negocio/impresion/agentes/{id}:
+    parameters:
+      - $ref: "#/components/parameters/AgenteId"
+    patch:
+      tags: [Negocio · Impresión]
+      operationId: renombrarAgenteImpresion
+      summary: Cambiar el nombre del ordenador (solo dueño)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosAgente" }
+      responses:
+        "200":
+          description: Agente actualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgenteImpresion" }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+    delete:
+      tags: [Negocio · Impresión]
+      operationId: eliminarAgenteImpresion
+      summary: Desvincular el ordenador (solo dueño)
+      description: |
+        Revoca el token (`revocado_en`): la siguiente llamada del agente recibe 401 y vuelve a la
+        pantalla Vincular (P01). Sus impresoras dejan de recibir trabajos y los PENDIENTES o
+        ENVIADOS pasan a ERROR ("Ordenador desvinculado"). Los trabajos quedan en el histórico.
+      responses:
+        "204": { description: Desvinculado }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /negocio/impresion/vinculaciones/{codigo}:
+    parameters:
+      - $ref: "#/components/parameters/CodigoVinculacion"
+    get:
+      tags: [Negocio · Impresión]
+      operationId: obtenerVinculacionAgente
+      summary: Comprobar un código antes de vincular (N16, solo dueño)
+      description: |
+        La web lo llama al abrir N16 con `?codigo=` (o al escribirlo) para mostrar el nombre del
+        equipo que propone el agente. 404 si no existe, ya se usó o caducó.
+      responses:
+        "200":
+          description: Código válido y pendiente
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VinculacionPendiente" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /negocio/impresion/vinculaciones/{codigo}/confirmar:
+    parameters:
+      - $ref: "#/components/parameters/CodigoVinculacion"
+    post:
+      tags: [Negocio · Impresión]
+      operationId: confirmarVinculacionAgente
+      summary: Vincular un ordenador con el código que muestra DeliFast Print (N16, solo dueño)
+      description: |
+        Une el agente al negocio del token con el nombre elegido. El agente, que está consultando
+        `POST /agente/vinculacion/token`, recibe su token en la siguiente consulta. El código se
+        acepta con o sin guion y en minúsculas (`abcd1234` = `ABCD-1234`). Tras 10 intentos
+        fallidos en 10 minutos desde el mismo negocio responde 429.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosAgente" }
+      responses:
+        "200":
+          description: Vinculado (todavía sin impresoras hasta que el agente las informe)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgenteImpresion" }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404":
+          description: El código no existe, ya se usó o caducó (10 min). La web pide uno nuevo en el programa.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problema" }
+        "429":
+          description: Demasiados intentos con códigos incorrectos
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problema" }
+
+  /negocio/impresion/impresoras/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ImpresoraId"
+    patch:
+      tags: [Negocio · Impresión]
+      operationId: editarImpresora
+      summary: Configurar una impresora (N18, solo dueño)
+      description: |
+        Solo cambia los campos que llegan. Para que una impresora reciba trabajos tiene que tener
+        `tipoTicket` y `activa: true` (al guardar N18 la web manda ambos). Las categorías solo se
+        usan con COCINA, deben ser del negocio (si no, 422) y una lista vacía significa "todas".
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosImpresora" }
+      responses:
+        "200":
+          description: Impresora actualizada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Impresora" }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "422":
+          description: Alguna categoría no es del negocio
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problema" }
+
+  /negocio/impresion/impresoras/{id}/prueba:
+    parameters:
+      - $ref: "#/components/parameters/ImpresoraId"
+    post:
+      tags: [Negocio · Impresión]
+      operationId: imprimirPruebaImpresora
+      summary: Imprimir un ticket de prueba (N18, solo dueño)
+      description: |
+        Crea un trabajo PRUEBA con datos de ejemplo. Funciona aunque la impresora aún no esté
+        configurada ni activa: el cuerpo opcional trae los valores sin guardar del formulario
+        (si no llegan, se usan los guardados, y por defecto COMPLETO, 80 mm). La web consulta
+        `GET /negocio/impresion/trabajos/{id}` para mostrar si salió.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SolicitudPrueba" }
+      responses:
+        "202":
+          description: Trabajo de prueba creado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TrabajoPedido" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409":
+          description: El ordenador de esa impresora está desvinculado.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problema" }
+
+  /negocio/impresion/trabajos/{id}:
+    parameters:
+      - $ref: "#/components/parameters/TrabajoId"
+    get:
+      tags: [Negocio · Impresión]
+      operationId: obtenerTrabajoImpresion
+      summary: Estado de un trabajo (p. ej. la prueba de N18)
+      responses:
+        "200":
+          description: Trabajo
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TrabajoPedido" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /negocio/impresion/descarga:
+    get:
+      tags: [Negocio · Impresión]
+      operationId: obtenerDescargaAgente
+      summary: Última versión de DeliFast Print y sus instaladores (N15, N17)
+      description: |
+        Cualquier persona del negocio. Sale de la configuración del backend
+        (`delifast.print.version` y `delifast.print.instaladores.*`), no de la base de datos. La web
+        detecta el sistema del navegador y ofrece el instalador que toca.
+      responses:
+        "200":
+          description: Versión e instaladores
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DescargaAgente" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+
+  /agente/vinculacion:
+    post:
+      tags: [Agente de impresión]
+      operationId: iniciarVinculacionAgente
+      summary: Pedir un código de vinculación (P01)
+      description: |
+        Sin autenticación. Crea un agente pendiente y devuelve dos valores, como el "device
+        authorization grant" de OAuth (RFC 8628): `codigo`, corto, que se enseña en pantalla y
+        escribe el dueño, y `claveDispositivo`, larga y secreta, que solo conoce el agente y con la
+        que recoge el token. Así, quien vea el código en pantalla no puede llevarse el token.
+        Caduca a los 10 minutos; el agente pide otro solo. Máx. 10 por IP y hora (429).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SolicitudVinculacion" }
+      responses:
+        "201":
+          description: Código creado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Vinculacion" }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "429":
+          description: Demasiadas solicitudes desde esa IP
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problema" }
+
+  /agente/vinculacion/token:
+    post:
+      tags: [Agente de impresión]
+      operationId: consultarVinculacionAgente
+      summary: Consultar si el dueño ya confirmó y recoger el token
+      description: |
+        Sin autenticación. El agente la llama cada `intervaloSegundos` (3 s) con su
+        `claveDispositivo`. El token solo se entrega UNA vez: después la clave deja de valer
+        (404). El agente lo guarda en `~/.delifast-print`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [claveDispositivo]
+              properties:
+                claveDispositivo: { type: string, minLength: 32, maxLength: 128 }
+      responses:
+        "200":
+          description: Pendiente o confirmada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EstadoVinculacion" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "410":
+          description: El código caducó sin confirmarse; el agente pide uno nuevo.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problema" }
+
+  /agente/impresoras:
+    put:
+      tags: [Agente de impresión]
+      operationId: informarImpresorasAgente
+      summary: Informar de las impresoras que ve el ordenador
+      description: |
+        El agente la llama al arrancar, al vincularse, cuando cambian las impresoras del sistema y
+        cada 10 minutos. Lista completa: las nuevas se crean sin configurar (`tipoTicket` null,
+        `activa` false, nombre = el del sistema) y las que ya no llegan quedan con
+        `detectada: false` (no se borran, para no perder su configuración). La clave identifica la
+        impresora: `SISTEMA:<nombre en el sistema>` o `RED:<host>:<puerto>`. Actualiza también la
+        versión y la última conexión del agente.
+      security:
+        - agenteToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InformeImpresoras" }
+      responses:
+        "200":
+          description: Configuración actual de todas sus impresoras (también las no detectadas)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [impresoras]
+                properties:
+                  impresoras:
+                    type: array
+                    items: { $ref: "#/components/schemas/ImpresoraAgente" }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "401": { $ref: "#/components/responses/AgenteNoAutenticado" }
+
+  /agente/trabajos:
+    get:
+      tags: [Agente de impresión]
+      operationId: esperarTrabajosImpresion
+      summary: Recoger trabajos pendientes (long polling)
+      description: |
+        Si hay trabajos PENDIENTES para impresoras de este agente responde al momento; si no,
+        espera hasta `esperar` segundos a que llegue alguno y, si no, responde 200 con lista
+        vacía. El agente vuelve a llamar enseguida. Cada llamada cuenta como latido
+        (`ultima_conexion`; la web muestra "Conectado" si fue hace menos de 60 s).
+
+        Al entregarse, los trabajos pasan a ENVIADO y suman una entrega (`intentos`). Si en 2 minutos no llega
+        el resultado vuelven a PENDIENTE; tras la quinta entrega sin resultado pasan a ERROR ("Sin respuesta del
+        ordenador"). Los PENDIENTES con más de 30 minutos no se entregan: pasan a ERROR
+        ("Caducado: el ordenador estaba desconectado") para no sacar en cocina pedidos viejos; el
+        negocio puede reimprimir. El agente descarta un `id` que ya imprimió (sin duplicados).
+        Máx. 20 trabajos por respuesta, del más antiguo al más reciente.
+      security:
+        - agenteToken: []
+      parameters:
+        - name: esperar
+          in: query
+          required: false
+          description: Segundos máximos de espera.
+          schema: { type: integer, minimum: 0, maximum: 30, default: 25 }
+      responses:
+        "200":
+          description: Trabajos (puede ser lista vacía)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [trabajos]
+                properties:
+                  trabajos:
+                    type: array
+                    items: { $ref: "#/components/schemas/TrabajoImpresion" }
+        "401": { $ref: "#/components/responses/AgenteNoAutenticado" }
+
+  /agente/trabajos/{id}/resultado:
+    parameters:
+      - $ref: "#/components/parameters/TrabajoId"
+    post:
+      tags: [Agente de impresión]
+      operationId: informarResultadoTrabajo
+      summary: Informar de si el trabajo se imprimió
+      description: |
+        IMPRESO guarda `impreso_en`. ERROR guarda el mensaje (máx. 300 caracteres) y deja el trabajo
+        en ERROR: el agente ya reintentó por su cuenta (3 veces, 5 s entre ellas) antes de
+        informarlo. Un resultado repetido o de un trabajo que ya no está ENVIADO se ignora (204).
+      security:
+        - agenteToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResultadoTrabajo" }
+      responses:
+        "204": { description: Guardado }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "401": { $ref: "#/components/responses/AgenteNoAutenticado" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /agente/actualizacion:
+    get:
+      tags: [Agente de impresión]
+      operationId: comprobarActualizacion
+      summary: Comprobar si hay una versión nueva de DeliFast Print
+      description: |
+        El agente la llama al arrancar y cada 24 h. Si `actualizar` es true descarga `url` y lanza
+        el instalador (con aviso en la bandeja). Sin autenticación para que funcione también antes
+        de vincular.
+      security: []
+      parameters:
+        - name: version
+          in: query
+          required: true
+          schema: { type: string, pattern: "^\\d+\\.\\d+\\.\\d+$", examples: ["1.0.0"] }
+        - name: sistemaOperativo
+          in: query
+          required: true
+          schema: { $ref: "#/components/schemas/SistemaOperativo" }
+      responses:
+        "200":
+          description: Versión publicada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActualizacionAgente" }
+        "400": { $ref: "#/components/responses/Validacion" }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1556,6 +2050,13 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Access token de Supabase Auth.
+    agenteToken:
+      type: http
+      scheme: bearer
+      bearerFormat: dfp_<token>
+      description: |
+        Token del agente DeliFast Print (`dfp_` + 43 caracteres), entregado una sola vez al
+        vincular. El backend guarda su SHA-256 en `agentes_impresion.token_hash`.
 
   parameters:
     DireccionId:
@@ -1695,6 +2196,28 @@ components:
       required: false
       schema: { $ref: "#/components/schemas/ModoExportacion" }
 
+    AgenteId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+    ImpresoraId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+    TrabajoId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+    CodigoVinculacion:
+      name: codigo
+      in: path
+      required: true
+      description: Código que enseña DeliFast Print (con o sin guion, sin distinguir mayúsculas).
+      schema: { type: string, minLength: 8, maxLength: 9, examples: [ABCD-2345] }
+
   responses:
     Validacion:
       description: Datos de entrada no válidos
@@ -1718,6 +2241,13 @@ components:
           schema: { $ref: "#/components/schemas/Problema" }
     EmailRegistrado:
       description: Ya existe una cuenta con ese email
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problema" }
+    AgenteNoAutenticado:
+      description: |
+        Falta el token del agente, no existe o el ordenador se desvinculó. El agente borra el token
+        guardado y vuelve a la pantalla Vincular (P01).
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problema" }
@@ -2197,6 +2727,13 @@ components:
           type: array
           description: Cambios de estado, del más antiguo al más reciente (RF-16).
           items: { $ref: "#/components/schemas/CambioEstado" }
+        impresion:
+          description: |
+            Resumen de los tickets (v0.13.0) para el icono de la tarjeta (N01) y la sección Tickets
+            (N02). Ver `ResumenImpresion`. Siempre presente en las respuestas; null si no aplica.
+          oneOf:
+            - $ref: "#/components/schemas/ResumenImpresion"
+            - type: "null"
 
     OrdenHistorico:
       type: string
@@ -2643,3 +3180,381 @@ components:
             properties:
               estado: { $ref: "#/components/schemas/EstadoPedido" }
               fecha: { type: string, format: date-time }
+
+    # --- Impresión de tickets (v0.13.0) -------------------------------------
+    TipoTicket:
+      type: string
+      description: |
+        COMPLETO: pedido entero con cliente, dirección, teléfono, precios, total, pago y nota.
+        COCINA: solo las líneas de las categorías de la impresora, sin precios, letra grande y nota.
+      enum: [COMPLETO, COCINA]
+
+    MotivoTrabajo:
+      type: string
+      description: |
+        ACEPTACION (RECIBIDO → EN_PREPARACION), CREACION (pedido del negocio, RF-32),
+        REIMPRESION (manual) o PRUEBA (N18, datos de ejemplo, sin pedido).
+      enum: [ACEPTACION, CREACION, REIMPRESION, PRUEBA]
+
+    EstadoTrabajo:
+      type: string
+      description: PENDIENTE → ENVIADO (lo recogió el agente) → IMPRESO | ERROR.
+      enum: [PENDIENTE, ENVIADO, IMPRESO, ERROR]
+
+    ResumenImpresion:
+      type: string
+      description: |
+        Resumen para la tarjeta y el detalle del pedido, mirando el último trabajo de cada
+        impresora: ERROR si alguno falló, PENDIENTE si alguno está PENDIENTE o ENVIADO, IMPRESO si
+        todos salieron, SIN_IMPRESORAS si no se creó ningún trabajo porque el negocio no tiene
+        impresoras activas y configuradas. Null cuando no aplica (pedido en RECIBIDO, RECHAZADO o
+        CANCELADO sin trabajos).
+      enum: [SIN_IMPRESORAS, PENDIENTE, IMPRESO, ERROR]
+
+    ConexionImpresora:
+      type: string
+      description: SISTEMA (instalada en Windows/Linux, se imprime en crudo) o RED (TCP 9100).
+      enum: [SISTEMA, RED]
+
+    SistemaOperativo:
+      type: string
+      enum: [WINDOWS, LINUX]
+
+    AnchoPapel:
+      type: integer
+      description: Ancho del rollo en mm (80 → 48 caracteres por línea, 58 → 32).
+      enum: [58, 80]
+
+    SolicitudVinculacion:
+      type: object
+      required: [nombreEquipo, sistemaOperativo, version]
+      properties:
+        nombreEquipo:
+          type: string
+          minLength: 1
+          maxLength: 60
+          description: Nombre del ordenador; la web lo propone como nombre del agente.
+          examples: [PC-MOSTRADOR]
+        sistemaOperativo: { $ref: "#/components/schemas/SistemaOperativo" }
+        version: { type: string, pattern: "^\\d+\\.\\d+\\.\\d+$", examples: ["1.0.0"] }
+
+    Vinculacion:
+      type: object
+      required: [codigo, claveDispositivo, expiraEn, intervaloSegundos, urlVinculacion]
+      properties:
+        codigo:
+          type: string
+          pattern: "^[A-Z2-9]{4}-[A-Z2-9]{4}$"
+          description: |
+            8 caracteres en dos grupos, sin letras que se confunden (sin 0, O, 1, I, L).
+            Se enseña en P01.
+          examples: [ABCD-2345]
+        claveDispositivo:
+          type: string
+          description: Secreto del agente para `POST /agente/vinculacion/token`. No se enseña.
+        expiraEn: { type: string, format: date-time }
+        intervaloSegundos: { type: integer, examples: [3] }
+        urlVinculacion:
+          type: string
+          format: uri
+          description: |
+            Abre N16 con el código puesto (botón "Vincular en la web" de P01). Base configurable
+            (`delifast.web.url`).
+          examples: ["https://app.delifast.es/negocio/configuracion/impresoras?vincular=ABCD-2345"]
+
+    EstadoVinculacion:
+      type: object
+      required: [estado]
+      properties:
+        estado: { type: string, enum: [PENDIENTE, CONFIRMADA] }
+        agenteId: { type: [integer, "null"], format: int64, description: Solo CONFIRMADA. }
+        nombre: { type: [string, "null"], description: Nombre que le dio el dueño. Solo CONFIRMADA. }
+        token:
+          type: [string, "null"]
+          description: |
+            Solo CONFIRMADA y solo esta vez: `dfp_` + 43 caracteres base64url (32 bytes
+            aleatorios). El backend guarda su SHA-256, nunca el token.
+          examples: [dfp_Q2xhdmVEZUVqZW1wbG9QYXJhRGVsaUZhc3RQcmludA]
+        negocio:
+          oneOf:
+            - type: object
+              required: [id, nombre]
+              properties:
+                id: { type: integer, format: int64 }
+                nombre: { type: string, examples: [Pepe Burger] }
+            - type: "null"
+
+    VinculacionPendiente:
+      type: object
+      required: [codigo, nombreEquipo, sistemaOperativo, expiraEn]
+      properties:
+        codigo: { type: string, examples: [ABCD-2345] }
+        nombreEquipo: { type: string, examples: [PC-MOSTRADOR] }
+        sistemaOperativo: { $ref: "#/components/schemas/SistemaOperativo" }
+        expiraEn: { type: string, format: date-time }
+
+    DatosAgente:
+      type: object
+      required: [nombre]
+      properties:
+        nombre: { type: string, minLength: 1, maxLength: 60, examples: [PC Mostrador] }
+
+    AgenteImpresion:
+      type: object
+      required: [id, nombre, sistemaOperativo, version, conectado, impresoras, vinculadoEn]
+      properties:
+        id: { type: integer, format: int64 }
+        nombre: { type: string, examples: [PC Mostrador] }
+        nombreEquipo: { type: [string, "null"], examples: [PC-MOSTRADOR] }
+        sistemaOperativo: { $ref: "#/components/schemas/SistemaOperativo" }
+        version: { type: string, examples: ["1.0.0"] }
+        actualizado:
+          type: boolean
+          description: false si hay una versión más nueva publicada (la web avisa).
+        conectado:
+          type: boolean
+          description: ultimaConexion hace menos de 60 s.
+        ultimaConexion: { type: [string, "null"], format: date-time }
+        vinculadoEn: { type: string, format: date-time }
+        impresoras:
+          type: array
+          description: Detectadas primero, luego por nombre.
+          items: { $ref: "#/components/schemas/Impresora" }
+
+    Impresora:
+      type: object
+      required: [id, agenteId, clave, nombre, conexion, detectada, configurada, activa, categoriaIds, anchoPapel, copias]
+      properties:
+        id: { type: integer, format: int64 }
+        agenteId: { type: integer, format: int64 }
+        clave: { type: string, examples: ["SISTEMA:EPSON TM-T20III"] }
+        nombre:
+          type: string
+          description: Nombre visible (al detectarla, el del sistema).
+          examples: [Impresora cocina]
+        conexion: { $ref: "#/components/schemas/ConexionImpresora" }
+        nombreSistema: { type: [string, "null"], examples: [Xprinter XP-80] }
+        host: { type: [string, "null"], examples: [192.168.1.50] }
+        puerto: { type: [integer, "null"], examples: [9100] }
+        detectada:
+          type: boolean
+          description: false si el agente ya no la ve (desconectada o desinstalada).
+        configurada:
+          type: boolean
+          description: true si tiene tipoTicket (N17 muestra "Configurar" si no).
+        tipoTicket:
+          oneOf:
+            - $ref: "#/components/schemas/TipoTicket"
+            - type: "null"
+        categoriaIds:
+          type: array
+          description: Solo COCINA. Vacía = todas las categorías.
+          items: { type: integer, format: int64 }
+        anchoPapel: { $ref: "#/components/schemas/AnchoPapel" }
+        copias: { type: integer, minimum: 1, maximum: 3 }
+        activa:
+          type: boolean
+          description: Recibe trabajos si está activa, configurada y su agente no está revocado.
+        ultimoError:
+          type: [string, "null"]
+          description: Error del último trabajo de esta impresora, si el último terminó en ERROR.
+          examples: [Sin papel]
+
+    DatosImpresora:
+      type: object
+      description: Todos opcionales (PATCH); al menos uno.
+      minProperties: 1
+      properties:
+        nombre: { type: string, minLength: 1, maxLength: 60 }
+        tipoTicket: { $ref: "#/components/schemas/TipoTicket" }
+        categoriaIds:
+          type: array
+          maxItems: 100
+          items: { type: integer, format: int64 }
+        anchoPapel: { $ref: "#/components/schemas/AnchoPapel" }
+        copias: { type: integer, minimum: 1, maximum: 3 }
+        activa: { type: boolean }
+
+    SolicitudPrueba:
+      type: object
+      properties:
+        tipoTicket: { $ref: "#/components/schemas/TipoTicket" }
+        anchoPapel: { $ref: "#/components/schemas/AnchoPapel" }
+
+    SolicitudReimpresion:
+      type: object
+      properties:
+        tipoTicket:
+          oneOf:
+            - $ref: "#/components/schemas/TipoTicket"
+            - type: "null"
+          description: Null = todos los tipos.
+        impresoraId: { type: [integer, "null"], format: int64 }
+
+    TrabajoPedido:
+      type: object
+      description: Trabajo visto desde el panel del negocio (sin el contenido del ticket).
+      required: [id, impresoraId, impresoraNombre, tipoTicket, motivo, estado, creadoEn]
+      properties:
+        id: { type: integer, format: int64 }
+        pedidoId: { type: [integer, "null"], format: int64, description: Null en PRUEBA. }
+        impresoraId: { type: integer, format: int64 }
+        impresoraNombre: { type: string, examples: [Impresora cocina] }
+        tipoTicket: { $ref: "#/components/schemas/TipoTicket" }
+        motivo: { $ref: "#/components/schemas/MotivoTrabajo" }
+        estado: { $ref: "#/components/schemas/EstadoTrabajo" }
+        error: { type: [string, "null"], examples: [Sin papel] }
+        creadoEn: { type: string, format: date-time }
+        impresoEn: { type: [string, "null"], format: date-time }
+        creadoPor:
+          type: [string, "null"]
+          description: Quién pidió la reimpresión o la prueba; null en los automáticos.
+
+    DescargaAgente:
+      type: object
+      required: [version, instaladores]
+      properties:
+        version: { type: string, examples: ["1.0.0"] }
+        publicadoEn: { type: [string, "null"], format: date-time }
+        instaladores:
+          type: object
+          required: [WINDOWS, LINUX]
+          properties:
+            WINDOWS: { type: string, format: uri, examples: ["https://github.com/carlos55ml/delifast-print/releases/download/v1.0.0/DeliFastPrint-1.0.0.msi"] }
+            LINUX: { type: string, format: uri, examples: ["https://github.com/carlos55ml/delifast-print/releases/download/v1.0.0/delifast-print_1.0.0_amd64.deb"] }
+
+    ActualizacionAgente:
+      type: object
+      required: [ultimaVersion, actualizar, url]
+      properties:
+        ultimaVersion: { type: string, examples: ["1.1.0"] }
+        actualizar: { type: boolean, description: true si ultimaVersion > version recibida. }
+        url: { type: string, format: uri, description: Instalador para su sistema. }
+
+    InformeImpresoras:
+      type: object
+      required: [version, impresoras]
+      properties:
+        version: { type: string, pattern: "^\\d+\\.\\d+\\.\\d+$", examples: ["1.0.0"] }
+        impresoras:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/ImpresoraDetectada" }
+
+    ImpresoraDetectada:
+      type: object
+      required: [clave, conexion]
+      properties:
+        clave:
+          type: string
+          maxLength: 200
+          description: "`SISTEMA:<nombreSistema>` o `RED:<host>:<puerto>`."
+          examples: ["SISTEMA:EPSON TM-T20III"]
+        conexion: { $ref: "#/components/schemas/ConexionImpresora" }
+        nombreSistema: { type: [string, "null"], maxLength: 150, description: Solo SISTEMA. }
+        host: { type: [string, "null"], maxLength: 100, description: Solo RED. }
+        puerto: { type: [integer, "null"], minimum: 1, maximum: 65535, description: Solo RED. }
+
+    ImpresoraAgente:
+      type: object
+      description: Lo que el agente necesita de cada impresora (lo enseña en P02).
+      required: [id, clave, nombre, configurada, activa, anchoPapel, copias]
+      properties:
+        id: { type: integer, format: int64 }
+        clave: { type: string }
+        nombre: { type: string, examples: [Impresora cocina] }
+        configurada: { type: boolean }
+        tipoTicket:
+          oneOf:
+            - $ref: "#/components/schemas/TipoTicket"
+            - type: "null"
+        anchoPapel: { $ref: "#/components/schemas/AnchoPapel" }
+        copias: { type: integer }
+        activa: { type: boolean }
+
+    ResultadoTrabajo:
+      type: object
+      required: [estado]
+      properties:
+        estado: { type: string, enum: [IMPRESO, ERROR] }
+        error:
+          type: [string, "null"]
+          maxLength: 300
+          description: Obligatorio con ERROR. Texto para el negocio.
+          examples: [Sin papel]
+
+    TrabajoImpresion:
+      type: object
+      description: |
+        Trabajo que recibe el agente. El agente no sabe nada de pedidos: pinta `ticket` con su
+        plantilla (COMPLETO o COCINA) en ESC/POS al `anchoPapel` indicado, `copias` veces, y corta.
+      required: [id, impresoraId, tipoTicket, motivo, anchoPapel, copias, creadoEn, ticket]
+      properties:
+        id: { type: integer, format: int64 }
+        impresoraId: { type: integer, format: int64 }
+        tipoTicket: { $ref: "#/components/schemas/TipoTicket" }
+        motivo: { $ref: "#/components/schemas/MotivoTrabajo" }
+        anchoPapel: { $ref: "#/components/schemas/AnchoPapel" }
+        copias: { type: integer, minimum: 1, maximum: 3 }
+        creadoEn: { type: string, format: date-time }
+        ticket: { $ref: "#/components/schemas/Ticket" }
+
+    Ticket:
+      type: object
+      description: |
+        Foto del pedido al crear el trabajo (se guarda en `trabajos_impresion.contenido`): una
+        reimpresión posterior sale con los datos de ese momento. En COCINA, `cliente`, `total`,
+        `subtotal`, `gastosEnvio` y `metodoPago` van a null y las líneas sin precios. En PRUEBA
+        son datos de ejemplo con `pedido.numero` 0.
+      required: [negocio, pedido, lineas]
+      properties:
+        negocio:
+          type: object
+          required: [nombre]
+          properties:
+            nombre: { type: string, examples: [Pepe Burger] }
+            direccion: { type: [string, "null"], examples: [C/ Sevilla 24] }
+            telefono: { type: [string, "null"], examples: [955 820 123] }
+        pedido:
+          type: object
+          required: [numero, codigo, fecha, origen]
+          properties:
+            id: { type: [integer, "null"], format: int64 }
+            numero: { type: integer, examples: [42], description: "Lo que se imprime grande: #42." }
+            codigo: { type: string, examples: [DF-3-000042] }
+            fecha: { type: string, format: date-time, description: Creación del pedido. }
+            origen: { $ref: "#/components/schemas/OrigenPedido" }
+            tiempoEstimadoMin: { type: [integer, "null"] }
+        cliente:
+          oneOf:
+            - type: object
+              required: [nombre]
+              properties:
+                nombre: { type: string, examples: [Ana López] }
+                telefono: { type: [string, "null"], examples: [612 345 678] }
+                direccion: { type: [string, "null"], description: Copia de la dirección del pedido., examples: ["C/ Mayor 3, 2º B · Osuna"] }
+            - type: "null"
+        lineas:
+          type: array
+          items: { $ref: "#/components/schemas/LineaTicket" }
+        nota: { type: [string, "null"], examples: [Sin cebolla] }
+        subtotal: { type: [number, "null"] }
+        gastosEnvio: { type: [number, "null"] }
+        total: { type: [number, "null"], examples: [21.5] }
+        metodoPago:
+          oneOf:
+            - $ref: "#/components/schemas/MetodoPago"
+            - type: "null"
+
+    LineaTicket:
+      type: object
+      required: [cantidad, producto]
+      properties:
+        cantidad: { type: integer, minimum: 1, examples: [2] }
+        producto: { type: string, examples: [Burger clásica] }
+        categoria:
+          type: [string, "null"]
+          description: Para agrupar en cocina. Null si el producto ya no existe.
+          examples: [Hamburguesas]
+        precioUnitario: { type: [number, "null"], description: Null en COCINA. }
+        importe: { type: [number, "null"], description: Null en COCINA. }

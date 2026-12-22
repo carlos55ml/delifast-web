@@ -10,6 +10,8 @@ import { TEXTO_METODO_PAGO, TEXTO_TIPO_INCIDENCIA, refPedido, euros, hora, resum
  * Si ya tiene reparto, muestra el repartidor asignado y la hora de salida dentro de la propia tarjeta.
  * Toda la tarjeta abre el detalle; el botón hace la acción del estado.
  * Con `incidencia` (abierta) se marca en rojo y lleva un aviso que abre esa incidencia en N05.
+ * Los pedidos aceptados llevan el botón de impresora ("Con imprimir"), que abre el detalle con la
+ * sección Tickets (N14); si algún ticket falló, en rojo (N14b).
  */
 export function TarjetaPedido({ pedido, nuevo, incidencia, accion, ocupado, onAbrir }: {
   pedido: PedidoNegocio;
@@ -46,6 +48,7 @@ export function TarjetaPedido({ pedido, nuevo, incidencia, accion, ocupado, onAb
           )}
           {nuevo && <span className="rounded-full bg-marca-rojo px-2 py-0.5 texto-etiqueta text-white">Nuevo</span>}
           <time dateTime={pedido.fechaCreacion} className="texto-pequeno text-neutro-texto-secundario">{hora(pedido.fechaCreacion)}</time>
+          {ACEPTADO.has(pedido.estado) && <BotonImprimir pedido={pedido} onAbrir={onAbrir} />}
         </div>
       </div>
       <div className="flex items-center justify-between gap-2">
@@ -81,5 +84,33 @@ export function TarjetaPedido({ pedido, nuevo, incidencia, accion, ocupado, onAb
         </Boton>
       )}
     </article>
+  );
+}
+
+const ACEPTADO = new Set<PedidoNegocio["estado"]>(["EN_PREPARACION", "LISTO", "EN_REPARTO"]);
+
+const TEXTO_IMPRESION: Record<NonNullable<PedidoNegocio["impresion"]>, string> = {
+  IMPRESO: "Tickets impresos",
+  PENDIENTE: "Imprimiendo tickets",
+  ERROR: "Error al imprimir un ticket",
+  SIN_IMPRESORAS: "Sin impresoras configuradas",
+};
+
+/** Botón de icono de 28 px junto a la hora: abre el detalle con los tickets y el menú Reimprimir. */
+function BotonImprimir({ pedido, onAbrir }: { pedido: PedidoNegocio; onAbrir: () => void }) {
+  const error = pedido.impresion === "ERROR";
+  const texto = `${pedido.impresion ? TEXTO_IMPRESION[pedido.impresion] : "Tickets"}. Ver o reimprimir`;
+  return (
+    <button
+      type="button"
+      onClick={(e) => { e.stopPropagation(); onAbrir(); }}
+      title={texto}
+      aria-label={texto}
+      className={`flex size-7 cursor-pointer items-center justify-center rounded-lg border focus-visible:outline-2 focus-visible:outline-marca-rojo ${
+        error ? "border-marca-rojo bg-marca-rojo-claro" : "border-neutro-borde bg-white hover:bg-neutro-fondo"
+      } ${pedido.impresion === "PENDIENTE" ? "animate-pulse" : ""}`}
+    >
+      <Icono nombre={error ? "imprimir-activo" : "imprimir"} className="size-[1.125rem]!" />
+    </button>
   );
 }

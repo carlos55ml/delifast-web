@@ -1046,6 +1046,387 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/negocio/pedidos/{id}/imprimir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PedidoId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reimprimir los tickets de un pedido (N02, N14, RF-35)
+         * @description Cualquier persona del negocio (dueño o empleado). Crea trabajos de impresión con motivo
+         *     REIMPRESION. Sin cuerpo, o con todo a null, crea un trabajo por cada impresora activa y
+         *     configurada que tenga algo que imprimir (como al aceptar). Con `tipoTicket`, solo en las
+         *     impresoras de ese tipo. Con `impresoraId`, solo en esa impresora (y `tipoTicket` se ignora).
+         *     Se puede reimprimir en cualquier estado salvo RECIBIDO, RECHAZADO y CANCELADO.
+         */
+        post: operations["reimprimirPedido"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/negocio/pedidos/{id}/impresion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PedidoId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Trabajos de impresión de un pedido (sección Tickets de N02, N10, N14, N14b)
+         * @description Cualquier persona del negocio. Del más antiguo al más reciente.
+         */
+        get: operations["obtenerImpresionPedido"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/negocio/impresion/agentes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ordenadores vinculados y sus impresoras (N15, N17, RF-35)
+         * @description Cualquier persona del negocio puede verlos; solo el dueño los cambia. Lista vacía → la web
+         *     muestra N15 (sin configurar). Solo agentes no revocados, por fecha de vinculación.
+         */
+        get: operations["listarAgentesImpresion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/negocio/impresion/agentes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["AgenteId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Desvincular el ordenador (solo dueño)
+         * @description Revoca el token (`revocado_en`): la siguiente llamada del agente recibe 401 y vuelve a la
+         *     pantalla Vincular (P01). Sus impresoras dejan de recibir trabajos y los PENDIENTES o
+         *     ENVIADOS pasan a ERROR ("Ordenador desvinculado"). Los trabajos quedan en el histórico.
+         */
+        delete: operations["eliminarAgenteImpresion"];
+        options?: never;
+        head?: never;
+        /** Cambiar el nombre del ordenador (solo dueño) */
+        patch: operations["renombrarAgenteImpresion"];
+        trace?: never;
+    };
+    "/negocio/impresion/vinculaciones/{codigo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Código que enseña DeliFast Print (con o sin guion, sin distinguir mayúsculas). */
+                codigo: components["parameters"]["CodigoVinculacion"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Comprobar un código antes de vincular (N16, solo dueño)
+         * @description La web lo llama al abrir N16 con `?codigo=` (o al escribirlo) para mostrar el nombre del
+         *     equipo que propone el agente. 404 si no existe, ya se usó o caducó.
+         */
+        get: operations["obtenerVinculacionAgente"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/negocio/impresion/vinculaciones/{codigo}/confirmar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Código que enseña DeliFast Print (con o sin guion, sin distinguir mayúsculas). */
+                codigo: components["parameters"]["CodigoVinculacion"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vincular un ordenador con el código que muestra DeliFast Print (N16, solo dueño)
+         * @description Une el agente al negocio del token con el nombre elegido. El agente, que está consultando
+         *     `POST /agente/vinculacion/token`, recibe su token en la siguiente consulta. El código se
+         *     acepta con o sin guion y en minúsculas (`abcd1234` = `ABCD-1234`). Tras 10 intentos
+         *     fallidos en 10 minutos desde el mismo negocio responde 429.
+         */
+        post: operations["confirmarVinculacionAgente"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/negocio/impresion/impresoras/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ImpresoraId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Configurar una impresora (N18, solo dueño)
+         * @description Solo cambia los campos que llegan. Para que una impresora reciba trabajos tiene que tener
+         *     `tipoTicket` y `activa: true` (al guardar N18 la web manda ambos). Las categorías solo se
+         *     usan con COCINA, deben ser del negocio (si no, 422) y una lista vacía significa "todas".
+         */
+        patch: operations["editarImpresora"];
+        trace?: never;
+    };
+    "/negocio/impresion/impresoras/{id}/prueba": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ImpresoraId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Imprimir un ticket de prueba (N18, solo dueño)
+         * @description Crea un trabajo PRUEBA con datos de ejemplo. Funciona aunque la impresora aún no esté
+         *     configurada ni activa: el cuerpo opcional trae los valores sin guardar del formulario
+         *     (si no llegan, se usan los guardados, y por defecto COMPLETO, 80 mm). La web consulta
+         *     `GET /negocio/impresion/trabajos/{id}` para mostrar si salió.
+         */
+        post: operations["imprimirPruebaImpresora"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/negocio/impresion/trabajos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["TrabajoId"];
+            };
+            cookie?: never;
+        };
+        /** Estado de un trabajo (p. ej. la prueba de N18) */
+        get: operations["obtenerTrabajoImpresion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/negocio/impresion/descarga": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Última versión de DeliFast Print y sus instaladores (N15, N17)
+         * @description Cualquier persona del negocio. Sale de la configuración del backend
+         *     (`delifast.print.version` y `delifast.print.instaladores.*`), no de la base de datos. La web
+         *     detecta el sistema del navegador y ofrece el instalador que toca.
+         */
+        get: operations["obtenerDescargaAgente"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agente/vinculacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pedir un código de vinculación (P01)
+         * @description Sin autenticación. Crea un agente pendiente y devuelve dos valores, como el "device
+         *     authorization grant" de OAuth (RFC 8628): `codigo`, corto, que se enseña en pantalla y
+         *     escribe el dueño, y `claveDispositivo`, larga y secreta, que solo conoce el agente y con la
+         *     que recoge el token. Así, quien vea el código en pantalla no puede llevarse el token.
+         *     Caduca a los 10 minutos; el agente pide otro solo. Máx. 10 por IP y hora (429).
+         */
+        post: operations["iniciarVinculacionAgente"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agente/vinculacion/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Consultar si el dueño ya confirmó y recoger el token
+         * @description Sin autenticación. El agente la llama cada `intervaloSegundos` (3 s) con su
+         *     `claveDispositivo`. El token solo se entrega UNA vez: después la clave deja de valer
+         *     (404). El agente lo guarda en `~/.delifast-print`.
+         */
+        post: operations["consultarVinculacionAgente"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agente/impresoras": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Informar de las impresoras que ve el ordenador
+         * @description El agente la llama al arrancar, al vincularse, cuando cambian las impresoras del sistema y
+         *     cada 10 minutos. Lista completa: las nuevas se crean sin configurar (`tipoTicket` null,
+         *     `activa` false, nombre = el del sistema) y las que ya no llegan quedan con
+         *     `detectada: false` (no se borran, para no perder su configuración). La clave identifica la
+         *     impresora: `SISTEMA:<nombre en el sistema>` o `RED:<host>:<puerto>`. Actualiza también la
+         *     versión y la última conexión del agente.
+         */
+        put: operations["informarImpresorasAgente"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agente/trabajos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recoger trabajos pendientes (long polling)
+         * @description Si hay trabajos PENDIENTES para impresoras de este agente responde al momento; si no,
+         *     espera hasta `esperar` segundos a que llegue alguno y, si no, responde 200 con lista
+         *     vacía. El agente vuelve a llamar enseguida. Cada llamada cuenta como latido
+         *     (`ultima_conexion`; la web muestra "Conectado" si fue hace menos de 60 s).
+         *
+         *     Al entregarse, los trabajos pasan a ENVIADO y suman una entrega (`intentos`). Si en 2 minutos no llega
+         *     el resultado vuelven a PENDIENTE; tras la quinta entrega sin resultado pasan a ERROR ("Sin respuesta del
+         *     ordenador"). Los PENDIENTES con más de 30 minutos no se entregan: pasan a ERROR
+         *     ("Caducado: el ordenador estaba desconectado") para no sacar en cocina pedidos viejos; el
+         *     negocio puede reimprimir. El agente descarta un `id` que ya imprimió (sin duplicados).
+         *     Máx. 20 trabajos por respuesta, del más antiguo al más reciente.
+         */
+        get: operations["esperarTrabajosImpresion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agente/trabajos/{id}/resultado": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["TrabajoId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Informar de si el trabajo se imprimió
+         * @description IMPRESO guarda `impreso_en`. ERROR guarda el mensaje (máx. 300 caracteres) y deja el trabajo
+         *     en ERROR: el agente ya reintentó por su cuenta (3 veces, 5 s entre ellas) antes de
+         *     informarlo. Un resultado repetido o de un trabajo que ya no está ENVIADO se ignora (204).
+         */
+        post: operations["informarResultadoTrabajo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agente/actualizacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Comprobar si hay una versión nueva de DeliFast Print
+         * @description El agente la llama al arrancar y cada 24 h. Si `actualizar` es true descarga `url` y lanza
+         *     el instalador (con aviso en la bandeja). Sin autenticación para que funcione también antes
+         *     de vincular.
+         */
+        get: operations["comprobarActualizacion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1404,6 +1785,11 @@ export interface components {
             reparto?: components["schemas"]["RepartoPedido"] | null;
             /** @description Cambios de estado, del más antiguo al más reciente (RF-16). */
             historial: components["schemas"]["CambioEstado"][];
+            /**
+             * @description Resumen de los tickets (v0.13.0) para el icono de la tarjeta (N01) y la sección Tickets
+             *     (N02). Ver `ResumenImpresion`. Siempre presente en las respuestas; null si no aplica.
+             */
+            impresion?: components["schemas"]["ResumenImpresion"] | null;
         };
         /**
          * @description Orden del histórico. A igualdad, los más recientes primero. Por defecto FECHA_DESC.
@@ -1851,6 +2237,367 @@ export interface components {
                 fecha: string;
             }[];
         };
+        /**
+         * @description COMPLETO: pedido entero con cliente, dirección, teléfono, precios, total, pago y nota.
+         *     COCINA: solo las líneas de las categorías de la impresora, sin precios, letra grande y nota.
+         * @enum {string}
+         */
+        TipoTicket: "COMPLETO" | "COCINA";
+        /**
+         * @description ACEPTACION (RECIBIDO → EN_PREPARACION), CREACION (pedido del negocio, RF-32),
+         *     REIMPRESION (manual) o PRUEBA (N18, datos de ejemplo, sin pedido).
+         * @enum {string}
+         */
+        MotivoTrabajo: "ACEPTACION" | "CREACION" | "REIMPRESION" | "PRUEBA";
+        /**
+         * @description PENDIENTE → ENVIADO (lo recogió el agente) → IMPRESO | ERROR.
+         * @enum {string}
+         */
+        EstadoTrabajo: "PENDIENTE" | "ENVIADO" | "IMPRESO" | "ERROR";
+        /**
+         * @description Resumen para la tarjeta y el detalle del pedido, mirando el último trabajo de cada
+         *     impresora: ERROR si alguno falló, PENDIENTE si alguno está PENDIENTE o ENVIADO, IMPRESO si
+         *     todos salieron, SIN_IMPRESORAS si no se creó ningún trabajo porque el negocio no tiene
+         *     impresoras activas y configuradas. Null cuando no aplica (pedido en RECIBIDO, RECHAZADO o
+         *     CANCELADO sin trabajos).
+         * @enum {string}
+         */
+        ResumenImpresion: "SIN_IMPRESORAS" | "PENDIENTE" | "IMPRESO" | "ERROR";
+        /**
+         * @description SISTEMA (instalada en Windows/Linux, se imprime en crudo) o RED (TCP 9100).
+         * @enum {string}
+         */
+        ConexionImpresora: "SISTEMA" | "RED";
+        /** @enum {string} */
+        SistemaOperativo: "WINDOWS" | "LINUX";
+        /**
+         * @description Ancho del rollo en mm (80 → 48 caracteres por línea, 58 → 32).
+         * @enum {integer}
+         */
+        AnchoPapel: 58 | 80;
+        SolicitudVinculacion: {
+            /**
+             * @description Nombre del ordenador; la web lo propone como nombre del agente.
+             * @example PC-MOSTRADOR
+             */
+            nombreEquipo: string;
+            sistemaOperativo: components["schemas"]["SistemaOperativo"];
+            /** @example 1.0.0 */
+            version: string;
+        };
+        Vinculacion: {
+            /**
+             * @description 8 caracteres en dos grupos, sin letras que se confunden (sin 0, O, 1, I, L).
+             *     Se enseña en P01.
+             * @example ABCD-2345
+             */
+            codigo: string;
+            /** @description Secreto del agente para `POST /agente/vinculacion/token`. No se enseña. */
+            claveDispositivo: string;
+            /** Format: date-time */
+            expiraEn: string;
+            /** @example 3 */
+            intervaloSegundos: number;
+            /**
+             * Format: uri
+             * @description Abre N16 con el código puesto (botón "Vincular en la web" de P01). Base configurable
+             *     (`delifast.web.url`).
+             * @example https://app.delifast.es/negocio/configuracion/impresoras?vincular=ABCD-2345
+             */
+            urlVinculacion: string;
+        };
+        EstadoVinculacion: {
+            /** @enum {string} */
+            estado: "PENDIENTE" | "CONFIRMADA";
+            /**
+             * Format: int64
+             * @description Solo CONFIRMADA.
+             */
+            agenteId?: number | null;
+            /** @description Nombre que le dio el dueño. Solo CONFIRMADA. */
+            nombre?: string | null;
+            /**
+             * @description Solo CONFIRMADA y solo esta vez: `dfp_` + 43 caracteres base64url (32 bytes
+             *     aleatorios). El backend guarda su SHA-256, nunca el token.
+             * @example dfp_Q2xhdmVEZUVqZW1wbG9QYXJhRGVsaUZhc3RQcmludA
+             */
+            token?: string | null;
+            negocio?: {
+                /** Format: int64 */
+                id: number;
+                /** @example Pepe Burger */
+                nombre: string;
+            } | null;
+        };
+        VinculacionPendiente: {
+            /** @example ABCD-2345 */
+            codigo: string;
+            /** @example PC-MOSTRADOR */
+            nombreEquipo: string;
+            sistemaOperativo: components["schemas"]["SistemaOperativo"];
+            /** Format: date-time */
+            expiraEn: string;
+        };
+        DatosAgente: {
+            /** @example PC Mostrador */
+            nombre: string;
+        };
+        AgenteImpresion: {
+            /** Format: int64 */
+            id: number;
+            /** @example PC Mostrador */
+            nombre: string;
+            /** @example PC-MOSTRADOR */
+            nombreEquipo?: string | null;
+            sistemaOperativo: components["schemas"]["SistemaOperativo"];
+            /** @example 1.0.0 */
+            version: string;
+            /** @description false si hay una versión más nueva publicada (la web avisa). */
+            actualizado?: boolean;
+            /** @description ultimaConexion hace menos de 60 s. */
+            conectado: boolean;
+            /** Format: date-time */
+            ultimaConexion?: string | null;
+            /** Format: date-time */
+            vinculadoEn: string;
+            /** @description Detectadas primero, luego por nombre. */
+            impresoras: components["schemas"]["Impresora"][];
+        };
+        Impresora: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            agenteId: number;
+            /** @example SISTEMA:EPSON TM-T20III */
+            clave: string;
+            /**
+             * @description Nombre visible (al detectarla, el del sistema).
+             * @example Impresora cocina
+             */
+            nombre: string;
+            conexion: components["schemas"]["ConexionImpresora"];
+            /** @example Xprinter XP-80 */
+            nombreSistema?: string | null;
+            /** @example 192.168.1.50 */
+            host?: string | null;
+            /** @example 9100 */
+            puerto?: number | null;
+            /** @description false si el agente ya no la ve (desconectada o desinstalada). */
+            detectada: boolean;
+            /** @description true si tiene tipoTicket (N17 muestra "Configurar" si no). */
+            configurada: boolean;
+            tipoTicket?: components["schemas"]["TipoTicket"] | null;
+            /** @description Solo COCINA. Vacía = todas las categorías. */
+            categoriaIds: number[];
+            anchoPapel: components["schemas"]["AnchoPapel"];
+            copias: number;
+            /** @description Recibe trabajos si está activa, configurada y su agente no está revocado. */
+            activa: boolean;
+            /**
+             * @description Error del último trabajo de esta impresora, si el último terminó en ERROR.
+             * @example Sin papel
+             */
+            ultimoError?: string | null;
+        };
+        /** @description Todos opcionales (PATCH); al menos uno. */
+        DatosImpresora: {
+            nombre?: string;
+            tipoTicket?: components["schemas"]["TipoTicket"];
+            categoriaIds?: number[];
+            anchoPapel?: components["schemas"]["AnchoPapel"];
+            copias?: number;
+            activa?: boolean;
+        };
+        SolicitudPrueba: {
+            tipoTicket?: components["schemas"]["TipoTicket"];
+            anchoPapel?: components["schemas"]["AnchoPapel"];
+        };
+        SolicitudReimpresion: {
+            /** @description Null = todos los tipos. */
+            tipoTicket?: components["schemas"]["TipoTicket"] | null;
+            /** Format: int64 */
+            impresoraId?: number | null;
+        };
+        /** @description Trabajo visto desde el panel del negocio (sin el contenido del ticket). */
+        TrabajoPedido: {
+            /** Format: int64 */
+            id: number;
+            /**
+             * Format: int64
+             * @description Null en PRUEBA.
+             */
+            pedidoId?: number | null;
+            /** Format: int64 */
+            impresoraId: number;
+            /** @example Impresora cocina */
+            impresoraNombre: string;
+            tipoTicket: components["schemas"]["TipoTicket"];
+            motivo: components["schemas"]["MotivoTrabajo"];
+            estado: components["schemas"]["EstadoTrabajo"];
+            /** @example Sin papel */
+            error?: string | null;
+            /** Format: date-time */
+            creadoEn: string;
+            /** Format: date-time */
+            impresoEn?: string | null;
+            /** @description Quién pidió la reimpresión o la prueba; null en los automáticos. */
+            creadoPor?: string | null;
+        };
+        DescargaAgente: {
+            /** @example 1.0.0 */
+            version: string;
+            /** Format: date-time */
+            publicadoEn?: string | null;
+            instaladores: {
+                /**
+                 * Format: uri
+                 * @example https://github.com/carlos55ml/delifast-print/releases/download/v1.0.0/DeliFastPrint-1.0.0.msi
+                 */
+                WINDOWS: string;
+                /**
+                 * Format: uri
+                 * @example https://github.com/carlos55ml/delifast-print/releases/download/v1.0.0/delifast-print_1.0.0_amd64.deb
+                 */
+                LINUX: string;
+            };
+        };
+        ActualizacionAgente: {
+            /** @example 1.1.0 */
+            ultimaVersion: string;
+            /** @description true si ultimaVersion > version recibida. */
+            actualizar: boolean;
+            /**
+             * Format: uri
+             * @description Instalador para su sistema.
+             */
+            url: string;
+        };
+        InformeImpresoras: {
+            /** @example 1.0.0 */
+            version: string;
+            impresoras: components["schemas"]["ImpresoraDetectada"][];
+        };
+        ImpresoraDetectada: {
+            /**
+             * @description `SISTEMA:<nombreSistema>` o `RED:<host>:<puerto>`.
+             * @example SISTEMA:EPSON TM-T20III
+             */
+            clave: string;
+            conexion: components["schemas"]["ConexionImpresora"];
+            /** @description Solo SISTEMA. */
+            nombreSistema?: string | null;
+            /** @description Solo RED. */
+            host?: string | null;
+            /** @description Solo RED. */
+            puerto?: number | null;
+        };
+        /** @description Lo que el agente necesita de cada impresora (lo enseña en P02). */
+        ImpresoraAgente: {
+            /** Format: int64 */
+            id: number;
+            clave: string;
+            /** @example Impresora cocina */
+            nombre: string;
+            configurada: boolean;
+            tipoTicket?: components["schemas"]["TipoTicket"] | null;
+            anchoPapel: components["schemas"]["AnchoPapel"];
+            copias: number;
+            activa: boolean;
+        };
+        ResultadoTrabajo: {
+            /** @enum {string} */
+            estado: "IMPRESO" | "ERROR";
+            /**
+             * @description Obligatorio con ERROR. Texto para el negocio.
+             * @example Sin papel
+             */
+            error?: string | null;
+        };
+        /**
+         * @description Trabajo que recibe el agente. El agente no sabe nada de pedidos: pinta `ticket` con su
+         *     plantilla (COMPLETO o COCINA) en ESC/POS al `anchoPapel` indicado, `copias` veces, y corta.
+         */
+        TrabajoImpresion: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            impresoraId: number;
+            tipoTicket: components["schemas"]["TipoTicket"];
+            motivo: components["schemas"]["MotivoTrabajo"];
+            anchoPapel: components["schemas"]["AnchoPapel"];
+            copias: number;
+            /** Format: date-time */
+            creadoEn: string;
+            ticket: components["schemas"]["Ticket"];
+        };
+        /**
+         * @description Foto del pedido al crear el trabajo (se guarda en `trabajos_impresion.contenido`): una
+         *     reimpresión posterior sale con los datos de ese momento. En COCINA, `cliente`, `total`,
+         *     `subtotal`, `gastosEnvio` y `metodoPago` van a null y las líneas sin precios. En PRUEBA
+         *     son datos de ejemplo con `pedido.numero` 0.
+         */
+        Ticket: {
+            negocio: {
+                /** @example Pepe Burger */
+                nombre: string;
+                /** @example C/ Sevilla 24 */
+                direccion?: string | null;
+                /** @example 955 820 123 */
+                telefono?: string | null;
+            };
+            pedido: {
+                /** Format: int64 */
+                id?: number | null;
+                /**
+                 * @description Lo que se imprime grande: #42.
+                 * @example 42
+                 */
+                numero: number;
+                /** @example DF-3-000042 */
+                codigo: string;
+                /**
+                 * Format: date-time
+                 * @description Creación del pedido.
+                 */
+                fecha: string;
+                origen: components["schemas"]["OrigenPedido"];
+                tiempoEstimadoMin?: number | null;
+            };
+            cliente?: {
+                /** @example Ana López */
+                nombre: string;
+                /** @example 612 345 678 */
+                telefono?: string | null;
+                /**
+                 * @description Copia de la dirección del pedido.
+                 * @example C/ Mayor 3, 2º B · Osuna
+                 */
+                direccion?: string | null;
+            } | null;
+            lineas: components["schemas"]["LineaTicket"][];
+            /** @example Sin cebolla */
+            nota?: string | null;
+            subtotal?: number | null;
+            gastosEnvio?: number | null;
+            /** @example 21.5 */
+            total?: number | null;
+            metodoPago?: components["schemas"]["MetodoPago"] | null;
+        };
+        LineaTicket: {
+            /** @example 2 */
+            cantidad: number;
+            /** @example Burger clásica */
+            producto: string;
+            /**
+             * @description Para agrupar en cocina. Null si el producto ya no existe.
+             * @example Hamburguesas
+             */
+            categoria?: string | null;
+            /** @description Null en COCINA. */
+            precioUnitario?: number | null;
+            /** @description Null en COCINA. */
+            importe?: number | null;
+        };
     };
     responses: {
         /** @description Datos de entrada no válidos */
@@ -1891,6 +2638,18 @@ export interface components {
         };
         /** @description Ya existe una cuenta con ese email */
         EmailRegistrado: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problema"];
+            };
+        };
+        /**
+         * @description Falta el token del agente, no existe o el ordenador se desvinculó. El agente borra el token
+         *     guardado y vuelve a la pantalla Vincular (P01).
+         */
+        AgenteNoAutenticado: {
             headers: {
                 [name: string]: unknown;
             };
@@ -1987,6 +2746,11 @@ export interface components {
         Orden: components["schemas"]["OrdenHistorico"];
         Formato: components["schemas"]["FormatoExportacion"];
         Modo: components["schemas"]["ModoExportacion"];
+        AgenteId: number;
+        ImpresoraId: number;
+        TrabajoId: number;
+        /** @description Código que enseña DeliFast Print (con o sin guion, sin distinguir mayúsculas). */
+        CodigoVinculacion: string;
     };
     requestBodies: never;
     headers: never;
@@ -3827,6 +4591,536 @@ export interface operations {
             401: components["responses"]["NoAutenticado"];
             403: components["responses"]["Prohibido"];
             404: components["responses"]["NoEncontrado"];
+        };
+    };
+    reimprimirPedido: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PedidoId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SolicitudReimpresion"];
+            };
+        };
+        responses: {
+            /** @description Trabajos creados; los imprimirá el agente en cuanto los recoja. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        trabajos: components["schemas"]["TrabajoPedido"][];
+                    };
+                };
+            };
+            400: components["responses"]["Validacion"];
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            404: components["responses"]["NoEncontrado"];
+            /**
+             * @description No hay ninguna impresora activa y configurada que pueda imprimir lo pedido (p. ej. sin
+             *     impresoras, o pedir COCINA y que ninguna línea sea de sus categorías). La web enlaza a
+             *     Configuración › Impresoras (N14b).
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description El pedido está en RECIBIDO, RECHAZADO o CANCELADO. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obtenerImpresionPedido: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PedidoId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trabajos del pedido (lista vacía si no se ha impreso nada) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        resumen: components["schemas"]["ResumenImpresion"];
+                        trabajos: components["schemas"]["TrabajoPedido"][];
+                    };
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    listarAgentesImpresion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Agentes del negocio */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgenteImpresion"][];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+        };
+    };
+    eliminarAgenteImpresion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["AgenteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Desvinculado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    renombrarAgenteImpresion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["AgenteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosAgente"];
+            };
+        };
+        responses: {
+            /** @description Agente actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgenteImpresion"];
+                };
+            };
+            400: components["responses"]["Validacion"];
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    obtenerVinculacionAgente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Código que enseña DeliFast Print (con o sin guion, sin distinguir mayúsculas). */
+                codigo: components["parameters"]["CodigoVinculacion"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Código válido y pendiente */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VinculacionPendiente"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    confirmarVinculacionAgente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Código que enseña DeliFast Print (con o sin guion, sin distinguir mayúsculas). */
+                codigo: components["parameters"]["CodigoVinculacion"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosAgente"];
+            };
+        };
+        responses: {
+            /** @description Vinculado (todavía sin impresoras hasta que el agente las informe) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgenteImpresion"];
+                };
+            };
+            400: components["responses"]["Validacion"];
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            /** @description El código no existe, ya se usó o caducó (10 min). La web pide uno nuevo en el programa. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Demasiados intentos con códigos incorrectos */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    editarImpresora: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ImpresoraId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosImpresora"];
+            };
+        };
+        responses: {
+            /** @description Impresora actualizada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Impresora"];
+                };
+            };
+            400: components["responses"]["Validacion"];
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description Alguna categoría no es del negocio */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    imprimirPruebaImpresora: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ImpresoraId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SolicitudPrueba"];
+            };
+        };
+        responses: {
+            /** @description Trabajo de prueba creado */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrabajoPedido"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description El ordenador de esa impresora está desvinculado. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    obtenerTrabajoImpresion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["TrabajoId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trabajo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrabajoPedido"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    obtenerDescargaAgente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Versión e instaladores */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DescargaAgente"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+        };
+    };
+    iniciarVinculacionAgente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SolicitudVinculacion"];
+            };
+        };
+        responses: {
+            /** @description Código creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Vinculacion"];
+                };
+            };
+            400: components["responses"]["Validacion"];
+            /** @description Demasiadas solicitudes desde esa IP */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    consultarVinculacionAgente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    claveDispositivo: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Pendiente o confirmada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstadoVinculacion"];
+                };
+            };
+            404: components["responses"]["NoEncontrado"];
+            /** @description El código caducó sin confirmarse; el agente pide uno nuevo. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
+    informarImpresorasAgente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InformeImpresoras"];
+            };
+        };
+        responses: {
+            /** @description Configuración actual de todas sus impresoras (también las no detectadas) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        impresoras: components["schemas"]["ImpresoraAgente"][];
+                    };
+                };
+            };
+            400: components["responses"]["Validacion"];
+            401: components["responses"]["AgenteNoAutenticado"];
+        };
+    };
+    esperarTrabajosImpresion: {
+        parameters: {
+            query?: {
+                /** @description Segundos máximos de espera. */
+                esperar?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trabajos (puede ser lista vacía) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        trabajos: components["schemas"]["TrabajoImpresion"][];
+                    };
+                };
+            };
+            401: components["responses"]["AgenteNoAutenticado"];
+        };
+    };
+    informarResultadoTrabajo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["TrabajoId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResultadoTrabajo"];
+            };
+        };
+        responses: {
+            /** @description Guardado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Validacion"];
+            401: components["responses"]["AgenteNoAutenticado"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    comprobarActualizacion: {
+        parameters: {
+            query: {
+                version: string;
+                sistemaOperativo: components["schemas"]["SistemaOperativo"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Versión publicada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActualizacionAgente"];
+                };
+            };
+            400: components["responses"]["Validacion"];
         };
     };
 }

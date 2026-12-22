@@ -9,11 +9,16 @@ import { EtiquetaOrigen } from "@/components/ui/EtiquetaOrigen";
 import { Icono } from "@/components/ui/Icono";
 import { Modal } from "@/components/ui/Modal";
 import { api, datos } from "@/lib/api/client";
+import { config } from "@/lib/config";
+import { imprimirPedidoEnNavegador } from "@/lib/impresion";
 import type { PedidoNegocio } from "@/lib/api/tipos";
 import { TEXTO_ESTADO_PEDIDO, TEXTO_METODO_PAGO, TEXTO_TIPO_INCIDENCIA, refPedido, euros, hora } from "@/lib/formato";
 import { useIncidencias } from "../IncidenciasContexto";
+import { useNegocio } from "../NegocioContexto";
+import { SeccionTickets, useImpresorasActivas } from "./SeccionTickets";
 
 const TIEMPOS = [15, 25, 35, 45];
+const ACEPTADOS = new Set<PedidoNegocio["estado"]>(["EN_PREPARACION", "LISTO", "EN_REPARTO", "ENTREGADO"]);
 
 /**
  * N02 Detalle del pedido: datos del cliente, productos, totales y la acción de su estado.
@@ -22,6 +27,8 @@ const TIEMPOS = [15, 25, 35, 45];
  * RF-32) muestra la etiqueta "Teléfono", quién lo creó y que no se puede editar ni cancelar.
  * Se abre en una ventana centrada: a la izquierda cliente, productos y totales; a la derecha el
  * estado (tiempo estimado o rechazo, o el historial) y las acciones.
+ * Aceptado, lleva la sección Tickets con su estado y "Reimprimir ticket" (N10, N14, N14b). Al
+ * aceptar salen los tickets solos (por DeliFast Print; en la demostración, por el navegador).
  */
 export function VentanaDetallePedido({ pedido, ocupado, onCerrar, onAccion, onAsignar }: {
   pedido?: PedidoNegocio;
@@ -41,8 +48,13 @@ function Contenido({ pedido, ocupado, onCerrar, onAccion, onAsignar }: Parameter
   const id = pedido.id;
   const ruta = { params: { path: { id } } };
 
+  const { negocio } = useNegocio();
+  const impresoras = useImpresorasActivas();
   const aceptar = async () => {
-    if (await onAccion(id, () => datos(api.POST("/pedidos/{id}/aceptar", { ...ruta, body: { tiempoEstimadoMin: tiempo } })))) onCerrar();
+    if (await onAccion(id, () => datos(api.POST("/pedidos/{id}/aceptar", { ...ruta, body: { tiempoEstimadoMin: tiempo } })))) {
+      onCerrar();
+      if (config.demo) imprimirPedidoEnNavegador(pedido, negocio).catch(() => {});
+    }
   };
   const rechazar = async () => {
     if (await onAccion(id, () => datos(api.POST("/pedidos/{id}/rechazar", { ...ruta, body: { motivo: motivo.trim() } })))) onCerrar();
@@ -149,6 +161,8 @@ function Contenido({ pedido, ocupado, onCerrar, onAccion, onAsignar }: Parameter
             <Historial pedido={pedido} />
           )}
 
+          {ACEPTADOS.has(pedido.estado) && <SeccionTickets pedido={pedido} />}
+
           {delNegocio && (
             <p className="flex items-start gap-2.5 rounded-xl bg-neutro-fondo px-4 py-3 texto-pequeno text-neutro-texto-secundario">
               <Icono nombre="incidencia" />
@@ -164,6 +178,12 @@ function Contenido({ pedido, ocupado, onCerrar, onAccion, onAsignar }: Parameter
               <>
                 <Boton tipo="peligro" className="flex-1" disabled={ocupado} onClick={() => setRechazando(true)}>Rechazar</Boton>
                 <Boton className="flex-1" disabled={ocupado} onClick={aceptar}>{ocupado ? "Guardando…" : "Aceptar pedido"}</Boton>
+                {(config.demo || !!impresoras?.length) && (
+                  <p className="flex items-center justify-center gap-1.5 texto-pequeno text-neutro-texto-secundario">
+                    <Icono nombre="imprimir" className="size-4! opacity-60" />
+                    Se imprimirán los tickets al aceptar
+                  </p>
+                )}
               </>
             )}
             {pedido.estado === "RECIBIDO" && rechazando && (

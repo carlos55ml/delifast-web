@@ -35,7 +35,8 @@ export async function proxy(request: NextRequest) {
   if (zona) {
     // Modo demostración (mock): la administración está cerrada para todos.
     if (entorno.demo && zona === "/admin") return redirigir(zonaPropia ?? "/login?error=admin-demo");
-    if (!claims) return redirigir(`/login?siguiente=${encodeURIComponent(ruta)}`);
+    // Con la consulta: el enlace de DeliFast Print (?vincular=) sobrevive al inicio de sesión.
+    if (!claims) return redirigir(`/login?siguiente=${encodeURIComponent(ruta + request.nextUrl.search)}`);
     if (rol !== ROL_POR_ZONA[zona]) return redirigir(zonaPropia ?? "/login?error=sin-acceso");
   }
 

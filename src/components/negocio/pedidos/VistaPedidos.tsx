@@ -7,6 +7,8 @@ import { EstadoTabla } from "@/components/ui/Tarjeta";
 import { ErrorApi, api, datos } from "@/lib/api/client";
 import type { EstadoPedido, PedidoNegocio } from "@/lib/api/tipos";
 import { sonarAvisoPedido } from "@/lib/avisoSonoro";
+import { config } from "@/lib/config";
+import { imprimirPedidoEnNavegador } from "@/lib/impresion";
 import { TEXTO_ESTADO_PEDIDO, refPedido, fechaLarga, plural } from "@/lib/formato";
 import { escucharPedidosNegocio } from "@/lib/tiempoReal";
 import { useConsulta } from "@/lib/useConsulta";
@@ -176,6 +178,8 @@ export function VistaPedidos() {
           setCreando(false);
           setAnuncio(`Pedido ${refPedido(pedido)} de ${pedido.cliente.nombre} creado en preparación`);
           recargarNegocio();
+          // Los tickets salen al crearlo (DeliFast Print; en la demostración, el diálogo del navegador).
+          if (config.demo) imprimirPedidoEnNavegador(pedido, negocio).catch(() => {});
         }}
       />
       <ModalAsignarRepartidor

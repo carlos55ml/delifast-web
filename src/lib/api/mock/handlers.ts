@@ -6,6 +6,7 @@ import type {
 } from "../tipos";
 import { incidencias, localidades, negocios, repartidoresEnRuta } from "./datos";
 import { estadisticasSimuladas } from "./estadisticas";
+import { actualizarImpresion, encolarTrabajos, responderImpresion } from "./impresion";
 import { aDetalle, aFila, csv, filtrar, resumir, todosLosPedidos } from "./historico";
 import { carta, crearPedido, empleados, incidenciasNegocio, miNegocio, pedidos, perfilNegocio, perfilRepartidor, programarIncidenciaSimulada, repartidores } from "./datosNegocio";
 
@@ -203,6 +204,7 @@ export async function responderSimulado(request: Request, schemaPath: string): P
   const negocio = negocios.find((n) => n.id === id);
   const idPedido = Number(url.pathname.split("/")[url.pathname.startsWith("/negocio/") ? 3 : 2]);
   const pedido = pedidos.find((p) => p.id === idPedido);
+  actualizarImpresion();
 
   switch (ruta) {
     case "GET /me": {
@@ -343,6 +345,7 @@ export async function responderSimulado(request: Request, schemaPath: string): P
         nota: d.nota?.trim() || undefined, creadoPor: autorNegocio(),
       });
       pedidos.push(nuevo);
+      encolarTrabajos(nuevo, "CREACION");
       miNegocio.pedidosHoy++;
       return json(nuevo, 201, { Location: `/negocio/pedidos/${nuevo.id}` });
     }
@@ -358,6 +361,7 @@ export async function responderSimulado(request: Request, schemaPath: string): P
       if (pedido.estado !== "RECIBIDO") return estadoCambiado(pedido);
       pedido.tiempoEstimadoMin = tiempoEstimadoMin;
       cambiarEstado(pedido, "EN_PREPARACION");
+      encolarTrabajos(pedido, "ACEPTACION");
       return json(pedido);
     }
 
@@ -631,6 +635,6 @@ export async function responderSimulado(request: Request, schemaPath: string): P
     }
 
     default:
-      return problema(404, `El simulador no implementa ${ruta}`);
+      return (await responderImpresion(request, ruta, url, json, problema)) ?? problema(404, `El simulador no implementa ${ruta}`);
   }
 }

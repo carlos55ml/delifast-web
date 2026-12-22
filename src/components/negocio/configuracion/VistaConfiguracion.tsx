@@ -12,13 +12,14 @@ import { importeEditable, iniciales, leerImporte } from "@/lib/formato";
 import { CabeceraNegocio } from "../CabeceraNegocio";
 import { useNegocio } from "../NegocioContexto";
 import { DIAS, ModalHorario, textoFranjas } from "./ModalHorario";
+import { PestanasConfiguracion } from "./PestanasConfiguracion";
 
 const tarjeta = "flex flex-col rounded-2xl bg-white px-4 py-4 shadow-tarjeta md:px-6 md:py-5";
 
 type Errores = Partial<Record<keyof DatosMiNegocio | "logo", string>>;
 
 
-/** N07 Configuración del negocio: datos, logo, horario y apertura (RF-18). */
+/** N07 Configuración del negocio, pestaña "Datos y horario": datos, logo, horario y apertura (RF-18). */
 export function VistaConfiguracion() {
   const { negocio, fijar, recargar } = useNegocio();
   const [editandoHorario, setEditandoHorario] = useState(false);
@@ -26,30 +27,33 @@ export function VistaConfiguracion() {
   return (
     <>
       <CabeceraNegocio titulo="Configuración del negocio" subtitulo="Los cambios se ven al momento en la app de clientes" />
-      <main className="flex flex-1 flex-col gap-6 px-4 py-5 md:px-8 md:py-7 lg:flex-row lg:items-stretch">
-        {!negocio ? (
-          <EstadoTabla onReintentar={recargar}>Cargando los datos del negocio…</EstadoTabla>
-        ) : (
-          <>
-            <FormularioDatos negocio={negocio} onGuardado={fijar} />
-            <section aria-labelledby="titulo-horario" className={`${tarjeta} gap-3 lg:w-[26.25rem] lg:shrink-0`}>
-              <AbiertoAhora negocio={negocio} onCambio={fijar} />
-              <h2 id="titulo-horario" className="texto-subtitulo">Horario de apertura</h2>
-              <dl>
-                {DIAS.map((dia, i) => {
-                  const texto = textoFranjas(negocio.horarios.filter((f) => f.dia === i + 1));
-                  return (
-                    <div key={dia} className="flex justify-between gap-4 border-b border-neutro-borde py-1.5 texto-normal">
-                      <dt className="font-semibold">{dia}</dt>
-                      <dd className={texto ? "" : "text-neutro-texto-secundario"}>{texto || "Cerrado"}</dd>
-                    </div>
-                  );
-                })}
-              </dl>
-              <Boton tipo="fantasma" className="self-start" onClick={() => setEditandoHorario(true)}>Editar horario</Boton>
-            </section>
-          </>
-        )}
+      <main className="flex flex-1 flex-col gap-5 px-4 py-5 md:px-8 md:py-7">
+        <PestanasConfiguracion activa="datos" />
+        <div className="flex flex-1 flex-col gap-6 lg:flex-row lg:items-stretch">
+          {!negocio ? (
+            <EstadoTabla onReintentar={recargar}>Cargando los datos del negocio…</EstadoTabla>
+          ) : (
+            <>
+              <FormularioDatos negocio={negocio} onGuardado={fijar} />
+              <section aria-labelledby="titulo-horario" className={`${tarjeta} gap-3 lg:w-[26.25rem] lg:shrink-0`}>
+                <AbiertoAhora negocio={negocio} onCambio={fijar} />
+                <h2 id="titulo-horario" className="texto-subtitulo">Horario de apertura</h2>
+                <dl>
+                  {DIAS.map((dia, i) => {
+                    const texto = textoFranjas(negocio.horarios.filter((f) => f.dia === i + 1));
+                    return (
+                      <div key={dia} className="flex justify-between gap-4 border-b border-neutro-borde py-1.5 texto-normal">
+                        <dt className="font-semibold">{dia}</dt>
+                        <dd className={texto ? "" : "text-neutro-texto-secundario"}>{texto || "Cerrado"}</dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+                <Boton tipo="fantasma" className="self-start" onClick={() => setEditandoHorario(true)}>Editar horario</Boton>
+              </section>
+            </>
+          )}
+        </div>
       </main>
       {negocio && (
         <ModalHorario
