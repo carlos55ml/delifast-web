@@ -382,6 +382,18 @@ export async function responderSimulado(request: Request, schemaPath: string): P
       return json(pedido);
     }
 
+    case "POST /pedidos/{id}/anular": {
+      if (!pedido) return problema(404, `No existe el pedido ${idPedido}`);
+      if (pedido.estado !== "EN_PREPARACION" && pedido.estado !== "LISTO" && pedido.estado !== "EN_REPARTO")
+        return problema(409, `El pedido ${pedido.codigo} no se puede anular: está ${pedido.estado}.`);
+      if (pedido.estado === "EN_REPARTO" && pedido.reparto) {
+        const repartidor = repartidores.find((r) => r.id === pedido.reparto!.repartidor.id);
+        if (repartidor) repartidor.pedidosEnReparto = Math.max(0, repartidor.pedidosEnReparto - 1);
+      }
+      cambiarEstado(pedido, "CANCELADO");
+      return json(pedido);
+    }
+
     case "POST /pedidos/{id}/asignar": {
       if (!pedido) return problema(404, `No existe el pedido ${idPedido}`);
       const { repartidorId } = (await request.json()) as { repartidorId: string };

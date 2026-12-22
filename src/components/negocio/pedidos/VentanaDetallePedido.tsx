@@ -19,12 +19,15 @@ import { SeccionTickets, useImpresorasActivas } from "./SeccionTickets";
 
 const TIEMPOS = [15, 25, 35, 45];
 const ACEPTADOS = new Set<PedidoNegocio["estado"]>(["EN_PREPARACION", "LISTO", "EN_REPARTO", "ENTREGADO"]);
+/** Aceptado y sin entregar: se puede anular (→ CANCELADO, contrato v0.16.0). */
+const ANULABLES = new Set<PedidoNegocio["estado"]>(["EN_PREPARACION", "LISTO", "EN_REPARTO"]);
 
 /**
  * N02 Detalle del pedido: datos del cliente, productos, totales y la acción de su estado.
  * RECIBIDO: elegir tiempo estimado y aceptar, o rechazar con motivo (RF-15). Después muestra el
  * historial de estados con sus horas (RF-16) y el siguiente paso. Si lo creó el negocio (N10,
- * RF-32) muestra la etiqueta "Teléfono", quién lo creó y que no se puede editar ni cancelar.
+ * RF-32) muestra la etiqueta "Teléfono", quién lo creó y que no se puede editar.
+ * Aceptado y sin entregar se puede anular, con confirmación: pasa a CANCELADO sin motivo.
  * Se abre en una ventana centrada: a la izquierda cliente, productos y totales; a la derecha el
  * estado (tiempo estimado o rechazo, o el historial) y las acciones.
  * Aceptado, lleva la sección Tickets con su estado y "Reimprimir ticket" (N10, N14, N14b). Al
@@ -45,6 +48,7 @@ function Contenido({ pedido, ocupado, onCerrar, onAccion, onAsignar }: Parameter
   const [tiempo, setTiempo] = useState(25);
   const [rechazando, setRechazando] = useState(false);
   const [motivo, setMotivo] = useState("");
+  const [anulando, setAnulando] = useState(false);
   const id = pedido.id;
   const ruta = { params: { path: { id } } };
 
@@ -60,6 +64,11 @@ function Contenido({ pedido, ocupado, onCerrar, onAccion, onAsignar }: Parameter
     if (await onAccion(id, () => datos(api.POST("/pedidos/{id}/rechazar", { ...ruta, body: { motivo: motivo.trim() } })))) onCerrar();
   };
   const listo = () => onAccion(id, () => datos(api.POST("/pedidos/{id}/listo", ruta)));
+  const anular = async () => {
+    if (await onAccion(id, () => datos(api.POST("/pedidos/{id}/anular", ruta)))) onCerrar();
+    else setAnulando(false);
+  };
+  const anulable = ANULABLES.has(pedido.estado);
   const delNegocio = pedido.origen === "NEGOCIO";
   const incidencia = useIncidencias().abiertaPorPedido.get(id);
 
@@ -157,6 +166,19 @@ function Contenido({ pedido, ocupado, onCerrar, onAccion, onAsignar }: Parameter
                 </div>
               </>
             )
+          ) : anulando && anulable ? (
+            <div role="alert" className="flex flex-col gap-2 rounded-xl bg-marca-rojo-claro px-4 py-3.5">
+              <h3 className="texto-subtitulo text-marca-rojo">¿Anular el pedido?</h3>
+              <p className="texto-normal">
+                Pasará a <span className="font-semibold">Cancelado</span> y saldrá del tablero. El cliente lo verá cancelado en la app.
+              </p>
+              {pedido.estado === "EN_REPARTO" && pedido.reparto && (
+                <p className="texto-pequeno text-neutro-texto-secundario">
+                  {pedido.reparto.repartidor.nombre} ya lo lleva: avísale, porque dejará de verlo en su lista.
+                </p>
+              )}
+              <p className="texto-pequeno text-neutro-texto-secundario">No se puede deshacer.</p>
+            </div>
           ) : (
             <Historial pedido={pedido} />
           )}
@@ -166,7 +188,7 @@ function Contenido({ pedido, ocupado, onCerrar, onAccion, onAsignar }: Parameter
           {delNegocio && (
             <p className="flex items-start gap-2.5 rounded-xl bg-neutro-fondo px-4 py-3 texto-pequeno text-neutro-texto-secundario">
               <Icono nombre="incidencia" />
-              Pedido creado por el negocio, sin cuenta de cliente. No se puede editar ni cancelar: si surge un problema en el
+              Pedido creado por el negocio, sin cuenta de cliente. No se puede editar: si surge un problema en el
               reparto, el repartidor puede comunicar una incidencia.
             </p>
           )}
@@ -192,13 +214,21 @@ function Contenido({ pedido, ocupado, onCerrar, onAccion, onAsignar }: Parameter
                 <Boton tipo="peligro" className="flex-1" disabled={ocupado || !motivo.trim()} onClick={rechazar}>{ocupado ? "Guardando…" : "Rechazar pedido"}</Boton>
               </>
             )}
-            {pedido.estado === "EN_PREPARACION" && (
+            {anulando && anulable ? (
+              <>
+                <Boton tipo="fantasma" className="flex-1" disabled={ocupado} onClick={() => setAnulando(false)}>Volver</Boton>
+                <Boton tipo="peligro" className="flex-1" disabled={ocupado} onClick={anular}>{ocupado ? "Guardando…" : "Sí, anular pedido"}</Boton>
+              </>
+            ) : anulable && (
+              <Boton tipo="fantasma" className="flex-1" disabled={ocupado} onClick={() => setAnulando(true)}>Anular pedido</Boton>
+            )}
+            {pedido.estado === "EN_PREPARACION" && !anulando && (
               <Boton className="flex-1" disabled={ocupado} onClick={listo}>{ocupado ? "Guardando…" : "Marcar como listo"}</Boton>
             )}
-            {pedido.estado === "LISTO" && (
+            {pedido.estado === "LISTO" && !anulando && (
               <Boton className="flex-1" onClick={() => onAsignar(id)}>Asignar repartidor</Boton>
             )}
-            {(pedido.estado === "EN_REPARTO" || pedido.estado === "ENTREGADO") && (
+            {(pedido.estado === "EN_REPARTO" || pedido.estado === "ENTREGADO") && !anulando && (
               <Boton tipo="secundario" className="flex-1" onClick={onCerrar}>Cerrar</Boton>
             )}
           </div>

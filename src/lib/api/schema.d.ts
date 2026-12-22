@@ -409,8 +409,9 @@ export interface paths {
          *     `POST /pedidos`: precios y gastos de envío de la base de datos, líneas repetidas sumadas
          *     (máx. 50 unidades por producto) y errores 422 si el negocio está cerrado, el pedido no llega
          *     al mínimo o un producto está agotado o no es de la carta. Lo ha validado un empleado, así
-         *     que empieza en EN_PREPARACION (`origen: NEGOCIO`) y no se puede rechazar ni cancelar;
-         *     después sigue el flujo normal (listo, asignar repartidor, entregar).
+         *     que empieza en EN_PREPARACION (`origen: NEGOCIO`) y no se puede rechazar; después sigue el
+         *     flujo normal (listo, asignar repartidor, entregar) y, como cualquier pedido aceptado, se
+         *     puede anular mientras no se haya entregado.
          */
         post: operations["crearPedidoNegocio"];
         delete?: never;
@@ -489,6 +490,34 @@ export interface paths {
         put?: never;
         /** Marcar como listo (EN_PREPARACION → LISTO, RF-16) */
         post: operations["marcarPedidoListo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pedidos/{id}/anular": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PedidoId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Anular un pedido aceptado y no entregado (EN_PREPARACION, LISTO o EN_REPARTO → CANCELADO)
+         * @description (v0.16.0) Cualquier persona del negocio anula un pedido ya aceptado (también los creados por
+         *     el negocio) mientras no esté ENTREGADO. Solo cambia el estado y guarda el cambio en el
+         *     historial: no lleva cuerpo ni motivo (`motivoRechazo` sigue siendo solo del rechazo).
+         *     Si estaba EN_REPARTO el reparto se conserva como registro, pero desaparece de la lista del
+         *     repartidor (que solo ve EN_REPARTO y ENTREGADO) y `POST /repartos/{id}/entregar` responde
+         *     409. El cliente lo ve CANCELADO en el seguimiento. Cuenta en el histórico como
+         *     cancelado. Desde RECIBIDO se usa rechazar; desde ENTREGADO, RECHAZADO o CANCELADO, 409.
+         */
+        post: operations["anularPedido"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1046,6 +1075,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pedidos/{id}/incidencias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PedidoId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Incidencias que el cliente comunicó sobre un pedido suyo (RF-12)
+         * @description Solo las que comunicó el propio cliente (no las del repartidor), de la más antigua a la más
+         *     reciente, con la respuesta del negocio cuando la hay. Pedido de otro cliente: 404.
+         */
+        get: operations["listarIncidenciasPedido"];
+        put?: never;
+        /**
+         * Comunicar una incidencia sobre un pedido (RF-12)
+         * @description Crea la incidencia con `origen = CLIENTE` (ABIERTA); el negocio la ve al momento en N05. No
+         *     cambia el estado del pedido. Tipos que puede usar el cliente: `FALTA_PRODUCTO`, `RETRASO`,
+         *     `PRODUCTO_MAL_ESTADO` y `OTRA` (los otros son del repartidor). Errores 422: tipo del
+         *     repartidor, o pedido RECHAZADO o CANCELADO. Pedido de otro cliente: 404.
+         */
+        post: operations["comunicarIncidenciaPedido"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/negocio/pedidos/{id}/imprimir": {
         parameters: {
             query?: never;
@@ -1399,6 +1458,30 @@ export interface paths {
          *     informarlo. Un resultado repetido o de un trabajo que ya no está ENVIADO se ignora (204).
          */
         post: operations["informarResultadoTrabajo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agente/desconexion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Avisar de que DeliFast Print se cierra
+         * @description (v0.14.0) El agente la llama al pulsar Salir y al apagarse el ordenador (como mucho 2 s;
+         *     si no llega, sale desconectado a los 60 s como antes). Guarda `desconectado_en`: la web lo
+         *     muestra desconectado al momento y `ultimaConexion` se conserva. Si tenía un
+         *     `GET /agente/trabajos` esperando, se responde con la lista vacía sin entregar trabajos.
+         *     Cualquier llamada autenticada posterior lo vuelve a poner conectado.
+         */
+        post: operations["desconectarAgente"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2196,6 +2279,22 @@ export interface components {
                 cantidad: number;
             }[];
         };
+        /** @description Incidencia que el cliente comunicó, con la respuesta del negocio (RF-12). */
+        IncidenciaCliente: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            pedidoId: number;
+            tipo: components["schemas"]["TipoIncidencia"];
+            estado: components["schemas"]["EstadoIncidencia"];
+            descripcion: string;
+            /** @description Respuesta del negocio (RESPONDIDA o RESUELTA); nula hasta entonces. */
+            respuesta?: string | null;
+            /** Format: date-time */
+            fechaCreacion: string;
+            /** Format: date-time */
+            fechaResolucion?: string | null;
+        };
         PedidoCliente: {
             /** Format: int64 */
             id: number;
@@ -2354,7 +2453,10 @@ export interface components {
             version: string;
             /** @description false si hay una versión más nueva publicada (la web avisa). */
             actualizado?: boolean;
-            /** @description ultimaConexion hace menos de 60 s. */
+            /**
+             * @description ultimaConexion hace menos de 60 s y posterior a su último aviso de cierre
+             *     (`POST /agente/desconexion`, v0.14.0).
+             */
             conectado: boolean;
             /** Format: date-time */
             ultimaConexion?: string | null;
@@ -2562,6 +2664,12 @@ export interface components {
                 fecha: string;
                 origen: components["schemas"]["OrigenPedido"];
                 tiempoEstimadoMin?: number | null;
+                /**
+                 * Format: date-time
+                 * @description (v0.14.0) Hora aproximada de entrega: aceptación (paso a EN_PREPARACION; en los
+                 *     pedidos del negocio, su creación) + `tiempoEstimadoMin`. Null sin tiempo estimado.
+                 */
+                entregaEstimada?: string | null;
             };
             cliente?: {
                 /** @example Ana López */
@@ -3640,6 +3748,32 @@ export interface operations {
             409: components["responses"]["EstadoCambiado"];
         };
     };
+    anularPedido: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PedidoId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pedido cancelado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PedidoNegocio"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            404: components["responses"]["NoEncontrado"];
+            409: components["responses"]["EstadoCambiado"];
+        };
+    };
     asignarRepartidor: {
         parameters: {
             query?: never;
@@ -4593,6 +4727,76 @@ export interface operations {
             404: components["responses"]["NoEncontrado"];
         };
     };
+    listarIncidenciasPedido: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PedidoId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Incidencias del pedido */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidenciaCliente"][];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    comunicarIncidenciaPedido: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PedidoId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    tipo: components["schemas"]["TipoIncidencia"];
+                    /** @description Opcional. Si falta, el backend guarda el nombre del tipo. */
+                    descripcion?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Incidencia creada */
+            201: {
+                headers: {
+                    /** @description URL de las incidencias del pedido */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidenciaCliente"];
+                };
+            };
+            400: components["responses"]["Validacion"];
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description La incidencia incumple una regla de negocio */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
     reimprimirPedido: {
         parameters: {
             query?: never;
@@ -4852,7 +5056,10 @@ export interface operations {
             401: components["responses"]["NoAutenticado"];
             403: components["responses"]["Prohibido"];
             404: components["responses"]["NoEncontrado"];
-            /** @description Alguna categoría no es del negocio */
+            /**
+             * @description Alguna categoría no es del negocio, o se pide `activa: true` en una impresora sin
+             *     `tipoTicket` ("Elige el tipo de ticket antes de activar la impresora").
+             */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -5097,6 +5304,25 @@ export interface operations {
             400: components["responses"]["Validacion"];
             401: components["responses"]["AgenteNoAutenticado"];
             404: components["responses"]["NoEncontrado"];
+        };
+    };
+    desconectarAgente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Marcado como desconectado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AgenteNoAutenticado"];
         };
     };
     comprobarActualizacion: {

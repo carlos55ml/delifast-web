@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: DeliFast API
-  version: 0.13.0
+  version: 0.16.0
   description: |
     Contrato REST de la API de DeliFast (Spring Boot). Es la fuente de verdad compartida
     entre `DeliFast_Web` (que genera sus tipos con `npm run api:types`) y `DeliFast_Backend`
@@ -11,7 +11,7 @@ info:
     (RF-23..RF-26), el **panel del negocio** (pedidos
     RF-14..RF-16, RF-20 y pedidos por teléfono RF-32, carta RF-17, configuración RF-18, equipo RF-19, incidencias RF-21, estadísticas RF-22, histórico de pedidos) y lo mínimo común (`/me`,
     `/localidades`) y la **app del cliente** (negocios y carta RF-05/RF-06, direcciones RF-04,
-    pedidos RF-08..RF-10).
+    pedidos RF-08..RF-10, incidencias RF-12).
 
     Convenciones:
     - JSON en `camelCase`. Fechas en ISO 8601 con zona (`2026-11-06T13:10:00Z`).
@@ -21,7 +21,7 @@ info:
       Todo `/negocio/**` y las acciones del negocio sobre `/pedidos/{id}/...` exigen `NEGOCIO`
       (dueño o empleado, sin más restricciones en la v1) y solo actúan sobre el negocio del
       claim `negocio_id`: un pedido de otro negocio responde 404, no 403. `/me/direcciones` y
-      `/pedidos` (crear, listar y ver los suyos) exigen `CLIENTE`; un pedido o dirección de otro
+      `/pedidos` (crear, listar y ver los suyos, y comunicar y ver sus incidencias) exigen `CLIENTE`; un pedido o dirección de otro
       cliente responde 404. `GET /negocios` y `GET /negocios/{id}/carta` son públicos.
     - Errores con `application/problem+json` (RFC 9457), como ya hace `GlobalExceptionHandler`:
       400 validación (con `errores`), 401 sin token, 403 rol incorrecto, 404 no existe,
@@ -92,7 +92,8 @@ tags:
     description: |
       Panel de pedidos del negocio (N01, N02, N08, N09, N10). Estados: RECIBIDO → EN_PREPARACION (aceptar)
       → LISTO → EN_REPARTO (asignar repartidor) → ENTREGADO (lo confirma el repartidor).
-      RECIBIDO → RECHAZADO (rechazar). Los pedidos que crea el propio negocio (`origen: NEGOCIO`,
+      RECIBIDO → RECHAZADO (rechazar). Un pedido aceptado y aún no entregado (EN_PREPARACION, LISTO
+      o EN_REPARTO) se puede anular → CANCELADO (v0.16.0). Los pedidos que crea el propio negocio (`origen: NEGOCIO`,
       RF-32) empiezan ya en EN_PREPARACION. Cada cambio guarda una fila en `cambios_estado`.
 
       Tiempo real: la web no recibe los pedidos por la API sino por Supabase Realtime
@@ -118,7 +119,8 @@ tags:
   - name: Cliente · Pedidos
     description: |
       Pedidos del cliente (RF-08..RF-10). Mientras no se monte Realtime en la app, el seguimiento
-      consulta `GET /pedidos/{id}` cada pocos segundos.
+      consulta `GET /pedidos/{id}` cada pocos segundos. El cliente comunica incidencias sobre sus
+      pedidos (RF-12, v0.15.0) y ve la respuesta del negocio en `GET /pedidos/{id}/incidencias`.
 paths:
   /me:
     get:
@@ -686,8 +688,9 @@ paths:
         `POST /pedidos`: precios y gastos de envío de la base de datos, líneas repetidas sumadas
         (máx. 50 unidades por producto) y errores 422 si el negocio está cerrado, el pedido no llega
         al mínimo o un producto está agotado o no es de la carta. Lo ha validado un empleado, así
-        que empieza en EN_PREPARACION (`origen: NEGOCIO`) y no se puede rechazar ni cancelar;
-        después sigue el flujo normal (listo, asignar repartidor, entregar).
+        que empieza en EN_PREPARACION (`origen: NEGOCIO`) y no se puede rechazar; después sigue el
+        flujo normal (listo, asignar repartidor, entregar) y, como cualquier pedido aceptado, se
+        puede anular mientras no se haya entregado.
       requestBody:
         required: true
         content:
@@ -805,6 +808,32 @@ paths:
       responses:
         "200":
           description: Pedido listo para asignar
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PedidoNegocio" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/EstadoCambiado" }
+
+  /pedidos/{id}/anular:
+    parameters:
+      - $ref: "#/components/parameters/PedidoId"
+    post:
+      tags: [Negocio · Pedidos]
+      operationId: anularPedido
+      summary: Anular un pedido aceptado y no entregado (EN_PREPARACION, LISTO o EN_REPARTO → CANCELADO)
+      description: |
+        (v0.16.0) Cualquier persona del negocio anula un pedido ya aceptado (también los creados por
+        el negocio) mientras no esté ENTREGADO. Solo cambia el estado y guarda el cambio en el
+        historial: no lleva cuerpo ni motivo (`motivoRechazo` sigue siendo solo del rechazo).
+        Si estaba EN_REPARTO el reparto se conserva como registro, pero desaparece de la lista del
+        repartidor (que solo ve EN_REPARTO y ENTREGADO) y `POST /repartos/{id}/entregar` responde
+        409. El cliente lo ve CANCELADO en el seguimiento. Cuenta en el histórico como
+        cancelado. Desde RECIBIDO se usa rechazar; desde ENTREGADO, RECHAZADO o CANCELADO, 409.
+      responses:
+        "200":
+          description: Pedido cancelado
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PedidoNegocio" }
@@ -1570,6 +1599,70 @@ paths:
         "403": { $ref: "#/components/responses/Prohibido" }
         "404": { $ref: "#/components/responses/NoEncontrado" }
 
+  /pedidos/{id}/incidencias:
+    parameters:
+      - $ref: "#/components/parameters/PedidoId"
+    get:
+      tags: [Cliente · Pedidos]
+      operationId: listarIncidenciasPedido
+      summary: Incidencias que el cliente comunicó sobre un pedido suyo (RF-12)
+      description: |
+        Solo las que comunicó el propio cliente (no las del repartidor), de la más antigua a la más
+        reciente, con la respuesta del negocio cuando la hay. Pedido de otro cliente: 404.
+      responses:
+        "200":
+          description: Incidencias del pedido
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/IncidenciaCliente" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+    post:
+      tags: [Cliente · Pedidos]
+      operationId: comunicarIncidenciaPedido
+      summary: Comunicar una incidencia sobre un pedido (RF-12)
+      description: |
+        Crea la incidencia con `origen = CLIENTE` (ABIERTA); el negocio la ve al momento en N05. No
+        cambia el estado del pedido. Tipos que puede usar el cliente: `FALTA_PRODUCTO`, `RETRASO`,
+        `PRODUCTO_MAL_ESTADO` y `OTRA` (los otros son del repartidor). Errores 422: tipo del
+        repartidor, o pedido RECHAZADO o CANCELADO. Pedido de otro cliente: 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tipo]
+              properties:
+                tipo:
+                  $ref: "#/components/schemas/TipoIncidencia"
+                descripcion:
+                  type: [string, "null"]
+                  maxLength: 500
+                  description: Opcional. Si falta, el backend guarda el nombre del tipo.
+      responses:
+        "201":
+          description: Incidencia creada
+          headers:
+            Location:
+              description: URL de las incidencias del pedido
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IncidenciaCliente" }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "422":
+          description: La incidencia incumple una regla de negocio
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problema" }
+
   # ---------------------------------------------------------------------------
   # Impresión de tickets (v0.13.0, RF-35). Diseño: plan/impresion/diseno-impresion.md
   # ---------------------------------------------------------------------------
@@ -1785,7 +1878,9 @@ paths:
         "403": { $ref: "#/components/responses/Prohibido" }
         "404": { $ref: "#/components/responses/NoEncontrado" }
         "422":
-          description: Alguna categoría no es del negocio
+          description: |
+            Alguna categoría no es del negocio, o se pide `activa: true` en una impresora sin
+            `tipoTicket` ("Elige el tipo de ticket antes de activar la impresora").
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problema" }
@@ -2015,6 +2110,23 @@ paths:
         "400": { $ref: "#/components/responses/Validacion" }
         "401": { $ref: "#/components/responses/AgenteNoAutenticado" }
         "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /agente/desconexion:
+    post:
+      tags: [Agente de impresión]
+      operationId: desconectarAgente
+      summary: Avisar de que DeliFast Print se cierra
+      description: |
+        (v0.14.0) El agente la llama al pulsar Salir y al apagarse el ordenador (como mucho 2 s;
+        si no llega, sale desconectado a los 60 s como antes). Guarda `desconectado_en`: la web lo
+        muestra desconectado al momento y `ultimaConexion` se conserva. Si tenía un
+        `GET /agente/trabajos` esperando, se responde con la lista vacía sin entregar trabajos.
+        Cualquier llamada autenticada posterior lo vuelve a poner conectado.
+      security:
+        - agenteToken: []
+      responses:
+        "204": { description: Marcado como desconectado }
+        "401": { $ref: "#/components/responses/AgenteNoAutenticado" }
 
   /agente/actualizacion:
     get:
@@ -3133,6 +3245,22 @@ components:
               productoId: { type: integer, format: int64 }
               cantidad: { type: integer, minimum: 1, maximum: 50 }
 
+    IncidenciaCliente:
+      type: object
+      description: Incidencia que el cliente comunicó, con la respuesta del negocio (RF-12).
+      required: [id, pedidoId, tipo, estado, descripcion, fechaCreacion]
+      properties:
+        id: { type: integer, format: int64 }
+        pedidoId: { type: integer, format: int64 }
+        tipo: { $ref: "#/components/schemas/TipoIncidencia" }
+        estado: { $ref: "#/components/schemas/EstadoIncidencia" }
+        descripcion: { type: string }
+        respuesta:
+          type: [string, "null"]
+          description: Respuesta del negocio (RESPONDIDA o RESUELTA); nula hasta entonces.
+        fechaCreacion: { type: string, format: date-time }
+        fechaResolucion: { type: [string, "null"], format: date-time }
+
     PedidoCliente:
       type: object
       required: [id, codigo, numero, negocio, estado, metodoPago, direccionEntrega, subtotal, gastosEnvio, total, fechaCreacion, lineas, historial]
@@ -3313,7 +3441,9 @@ components:
           description: false si hay una versión más nueva publicada (la web avisa).
         conectado:
           type: boolean
-          description: ultimaConexion hace menos de 60 s.
+          description: |
+            ultimaConexion hace menos de 60 s y posterior a su último aviso de cierre
+            (`POST /agente/desconexion`, v0.14.0).
         ultimaConexion: { type: [string, "null"], format: date-time }
         vinculadoEn: { type: string, format: date-time }
         impresoras:
@@ -3525,6 +3655,12 @@ components:
             fecha: { type: string, format: date-time, description: Creación del pedido. }
             origen: { $ref: "#/components/schemas/OrigenPedido" }
             tiempoEstimadoMin: { type: [integer, "null"] }
+            entregaEstimada:
+              type: [string, "null"]
+              format: date-time
+              description: |
+                (v0.14.0) Hora aproximada de entrega: aceptación (paso a EN_PREPARACION; en los
+                pedidos del negocio, su creación) + `tiempoEstimadoMin`. Null sin tiempo estimado.
         cliente:
           oneOf:
             - type: object
