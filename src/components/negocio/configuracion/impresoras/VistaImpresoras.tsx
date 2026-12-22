@@ -20,6 +20,10 @@ import { ModalVincular } from "./ModalVincular";
 const tarjeta = "flex flex-col rounded-2xl bg-white px-4 py-4 shadow-tarjeta md:px-6 md:py-5";
 /** Para ver al momento si el ordenador se conecta y las impresoras que detecta. */
 const RECARGA_MS = 10_000;
+/** Como el backend: sin noticias del programa en 60 s, "Sin conexión" (más un margen por la recarga). */
+const SIN_CONEXION_MS = 75_000;
+/** Tras vincular, el programa tarda unos segundos en informar de sus impresoras. */
+const BUSCANDO_MS = 30_000;
 const SOLO_DUENO = "Solo el dueño del negocio puede cambiar las impresoras";
 
 /**
@@ -54,7 +58,12 @@ export function VistaImpresoras() {
 
   useEffect(() => {
     const intervalo = setInterval(recargar, RECARGA_MS);
-    return () => clearInterval(intervalo);
+    const alVolver = () => document.visibilityState === "visible" && recargar();
+    document.addEventListener("visibilitychange", alVolver);
+    return () => {
+      clearInterval(intervalo);
+      document.removeEventListener("visibilitychange", alVolver);
+    };
   }, [recargar]);
 
   const impresoraAbierta = agentes?.flatMap((a) => a.impresoras).find((i) => i.id === configurando);
@@ -269,6 +278,17 @@ function AyudaDescarga({ descarga }: { descarga?: DescargaAgente }) {
   );
 }
 
+/** Reloj que avanza cada 5 s: el "hace 31 s" y el paso a "Sin conexión" se ven sin recargar. */
+const TIC_MS = 5000;
+const suscribirReloj = (aviso: () => void) => {
+  const t = setInterval(aviso, TIC_MS);
+  return () => clearInterval(t);
+};
+const leerReloj = () => Math.floor(Date.now() / TIC_MS) * TIC_MS;
+function useAhora() {
+  return useSyncExternalStore(suscribirReloj, leerReloj, () => 0);
+}
+
 /** Un ordenador de N17 con su estado (Conectado · hace 5 s) y sus impresoras. */
 function TarjetaOrdenador({ agente, esDueno, onConfigurar, onProbar, onDesvincular }: {
   agente: AgenteImpresion;
@@ -277,6 +297,10 @@ function TarjetaOrdenador({ agente, esDueno, onConfigurar, onProbar, onDesvincul
   onProbar: (impresora: Impresora) => void;
   onDesvincular: () => void;
 }) {
+  const ahora = useAhora();
+  // Si la lista lleva un rato sin refrescarse, no nos fiamos del "conectado" que trajo.
+  const conectado = agente.conectado && !!agente.ultimaConexion && ahora - new Date(agente.ultimaConexion).getTime() < SIN_CONEXION_MS;
+  const recienVinculado = ahora - new Date(agente.vinculadoEn).getTime() < BUSCANDO_MS;
   return (
     <article aria-label={`Ordenador ${agente.nombre}`} className="flex flex-col gap-3 rounded-xl bg-neutro-fondo p-3 md:p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -288,13 +312,13 @@ function TarjetaOrdenador({ agente, esDueno, onConfigurar, onProbar, onDesvincul
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {agente.conectado ? (
+          {conectado ? (
             <span className="inline-flex items-center gap-1.5 rounded-md bg-estado-exito-fondo px-2.5 py-1 texto-etiqueta text-estado-exito-texto">
-              <Icono nombre="check" className="size-3.5!" /> Conectado{agente.ultimaConexion && ` · ${haceCuanto(agente.ultimaConexion)}`}
+              <Icono nombre="check" className="size-3.5!" /> Conectado{agente.ultimaConexion && ` · ${haceCuanto(agente.ultimaConexion, ahora)}`}
             </span>
           ) : (
             <span className="inline-flex rounded-md bg-marca-rojo-claro px-2.5 py-1 texto-etiqueta text-estado-error">
-              Sin conexión{agente.ultimaConexion && ` · ${haceCuanto(agente.ultimaConexion)}`}
+              Sin conexión{agente.ultimaConexion && ` · ${haceCuanto(agente.ultimaConexion, ahora)}`}
             </span>
           )}
           {esDueno && (
@@ -306,7 +330,11 @@ function TarjetaOrdenador({ agente, esDueno, onConfigurar, onProbar, onDesvincul
       </div>
       {agente.impresoras.length === 0 && (
         <p className="rounded-xl border border-neutro-borde bg-white px-4 py-3 texto-pequeno text-neutro-texto-secundario">
-          {agente.conectado ? "Buscando impresoras en este ordenador…" : "Cuando el ordenador se conecte, aparecerán aquí sus impresoras."}
+          {!conectado
+            ? "Cuando el ordenador se conecte, aparecerán aquí sus impresoras."
+            : recienVinculado
+              ? "Buscando impresoras en este ordenador…"
+              : "No se ve ninguna impresora en este ordenador. Conéctala y enciéndela; aparecerá sola."}
         </p>
       )}
       {agente.impresoras.map((impresora) => (
