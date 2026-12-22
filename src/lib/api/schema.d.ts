@@ -460,6 +460,53 @@ export interface paths {
         patch: operations["cambiarDisponibleIngrediente"];
         trace?: never;
     };
+    "/negocio/grupos-opciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Grupos de opciones del negocio (N03d)
+         * @description Grupos no borrados por nombre, con sus opciones y cuántos productos los usan.
+         */
+        get: operations["listarGruposOpciones"];
+        put?: never;
+        /** Nuevo grupo de opciones (N20) */
+        post: operations["crearGrupoOpciones"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/negocio/grupos-opciones/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["GrupoOpcionesId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Editar un grupo de opciones
+         * @description Los productos que lo usan lo ven al momento; los pedidos ya hechos no cambian. 409 si el nombre ya existe.
+         */
+        put: operations["editarGrupoOpciones"];
+        post?: never;
+        /**
+         * Borrar un grupo de opciones (se quita de todos los productos)
+         * @description Borrado lógico; los pedidos antiguos conservan su copia.
+         */
+        delete: operations["borrarGrupoOpciones"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/negocio/pedidos": {
         parameters: {
             query?: never;
@@ -1634,6 +1681,16 @@ export interface components {
             cantidad: number;
             sin?: number[] | null;
             extras?: number[] | null;
+            /**
+             * @description (v0.20.0) Lo elegido en cada grupo de opciones del producto. Cada grupo del producto
+             *     debe cumplir su mínimo y su máximo (un grupo obligatorio sin elegir da 422); un
+             *     grupo que el producto no tiene, una opción que no es del grupo o una agotada dan 422.
+             */
+            opciones?: {
+                /** Format: int64 */
+                grupoId: number;
+                ingredienteIds: number[];
+            }[] | null;
         };
         /**
          * @description Siempre se paga al repartidor en la entrega, en efectivo o con tarjeta (datáfono).
@@ -1852,6 +1909,69 @@ export interface components {
             disponible: boolean;
             /** @description (v0.19.0) Primero los de base y después los extras, en el orden del producto. */
             ingredientes?: components["schemas"]["IngredienteDeProducto"][];
+            /** @description (v0.20.0) Grupos de opciones del producto, en su orden. */
+            grupos?: components["schemas"]["GrupoDeProducto"][];
+        };
+        /**
+         * @description (v0.20.0) Grupo de opciones tal como se elige en un producto. Se eligen entre `minimo` y
+         *     `maximo` opciones (1 y 1 = "Elige 1 · obligatorio"; minimo 0 = opcional). Las `gratis`
+         *     más caras de las elegidas no pagan su suplemento.
+         */
+        GrupoDeProducto: {
+            /** Format: int64 */
+            id: number;
+            /** @example Carne */
+            nombre: string;
+            /** @example 1 */
+            minimo: number;
+            /** @example 1 */
+            maximo: number;
+            /** @example 0 */
+            gratis: number;
+            opciones: components["schemas"]["OpcionDeGrupo"][];
+        };
+        OpcionDeGrupo: {
+            /** Format: int64 */
+            ingredienteId: number;
+            /** @example Pollo */
+            nombre: string;
+            /**
+             * @description Se suma al precio del producto (0 = sin coste).
+             * @example 0
+             */
+            suplemento: number;
+            /** @description false = agotado; se ve pero no se puede elegir. */
+            disponible: boolean;
+        };
+        GrupoOpcionesNegocio: {
+            /** Format: int64 */
+            id: number;
+            /** @example Carne */
+            nombre: string;
+            minimo: number;
+            maximo: number;
+            gratis: number;
+            opciones: components["schemas"]["OpcionDeGrupo"][];
+            /** @description Productos no borrados que usan el grupo. */
+            productos: number;
+        };
+        /**
+         * @description (v0.20.0) Alta o edición de un grupo. "Elige 1 · obligatorio" = minimo 1, maximo 1, gratis 0.
+         *     Debe cumplirse minimo ≤ maximo ≤ número de opciones y gratis ≤ maximo (si no, 400).
+         */
+        DatosGrupoOpciones: {
+            /** @description Único entre los grupos del negocio (sin distinguir mayúsculas). */
+            nombre: string;
+            minimo: number;
+            maximo: number;
+            gratis: number;
+            /** @description Ingredientes del catálogo del negocio, sin repetir, en el orden en que se muestran. */
+            opciones: {
+                /** Format: int64 */
+                ingredienteId: number;
+                /** @description Null = 0. */
+                suplemento?: number | null;
+            }[];
         };
         IngredienteDeProducto: {
             /** Format: int64 */
@@ -1899,10 +2019,18 @@ export interface components {
         /**
          * @description (v0.19.0) Cambio de una línea de pedido, copiado al hacer el pedido. SIN = ingrediente de
          *     base quitado (precio 0); EXTRA = añadido (su precio ya está sumado en `precioUnitario`).
+         *     OPCION (v0.20.0) = elegida en un grupo de opciones; `grupo` es el nombre del grupo y
+         *     `precio` el suplemento pagado (0 si no tiene o le tocó gratis). Van primero las OPCION,
+         *     luego SIN y luego EXTRA. Un cliente debe ignorar un `tipo` que no conozca.
          */
         Modificacion: {
             /** @enum {string} */
-            tipo: "SIN" | "EXTRA";
+            tipo: "SIN" | "EXTRA" | "OPCION";
+            /**
+             * @description (v0.20.0) Nombre del grupo en OPCION; null en SIN y EXTRA.
+             * @example Carne
+             */
+            grupo?: string | null;
             /**
              * Format: int64
              * @description Nulo si el ingrediente se borró después. Sirve para "Repetir pedido".
@@ -1932,6 +2060,11 @@ export interface components {
                 ingredienteId: number;
                 tipo: components["schemas"]["TipoIngrediente"];
             }[] | null;
+            /**
+             * @description (v0.20.0) Ids de los grupos de opciones del producto, en su orden, sin repetir y del
+             *     negocio (si no, 400). Al editar, null u omitido = no se tocan.
+             */
+            grupos?: number[] | null;
         };
         FormularioProducto: {
             datos: components["schemas"]["DatosProducto"];
@@ -1952,7 +2085,7 @@ export interface components {
             cantidad: number;
             /** @description precioUnitario × cantidad. */
             importe: number;
-            /** @description (v0.19.0) Primero lo quitado y después los extras. precioUnitario ya incluye los extras. */
+            /** @description (v0.19.0) Primero las opciones elegidas (v0.20.0), luego lo quitado y después los extras. precioUnitario ya incluye extras y suplementos. */
             modificaciones?: components["schemas"]["Modificacion"][];
         };
         CambioEstado: {
@@ -2404,6 +2537,8 @@ export interface components {
                 precio: number;
                 disponible: boolean;
             }[];
+            /** @description (v0.20.0) Grupos de opciones en su orden; el cliente elige en cada uno (`opciones` al pedir). */
+            grupos?: components["schemas"]["GrupoDeProducto"][];
         };
         CartaCliente: {
             negocio: components["schemas"]["NegocioCliente"];
@@ -2497,10 +2632,10 @@ export interface components {
                  */
                 productoId?: number | null;
                 nombreProducto: string;
-                /** @description Incluye los extras (v0.19.0). */
+                /** @description Incluye los extras (v0.19.0) y los suplementos de las opciones (v0.20.0). */
                 precioUnitario: number;
                 cantidad: number;
-                /** @description (v0.19.0) Lo quitado y los extras de la línea. */
+                /** @description (v0.19.0) Las opciones elegidas (v0.20.0), lo quitado y los extras de la línea. */
                 modificaciones?: components["schemas"]["Modificacion"][];
             }[];
             /** @description Cambios de estado, del más antiguo al más reciente. */
@@ -2880,13 +3015,20 @@ export interface components {
             /** @description Null en COCINA. */
             importe?: number | null;
             /**
-             * @description (v0.19.0) Lo quitado (SIN) y los extras (EXTRA) de la línea, en ese orden. Se imprimen
-             *     debajo de la línea en grande ("SIN cebolla", "+ Bacon"). `precio` es null en COCINA y
-             *     en SIN. Un ticket guardado antes de la v0.19.0 no trae el campo.
+             * @description (v0.19.0) Las opciones elegidas (OPCION, v0.20.0), lo quitado (SIN) y los extras
+             *     (EXTRA) de la línea, en ese orden. Se imprimen debajo de la línea en grande
+             *     ("CARNE: POLLO", "SIN cebolla", "+ Bacon"). `precio` es null en COCINA, en SIN y en una
+             *     OPCION sin suplemento. Un ticket guardado antes de la v0.19.0 no trae el campo. El
+             *     agente debe ignorar un `tipo` que no conozca.
              */
             modificaciones?: {
                 /** @enum {string} */
-                tipo: "SIN" | "EXTRA";
+                tipo: "SIN" | "EXTRA" | "OPCION";
+                /**
+                 * @description (v0.20.0) Nombre del grupo en OPCION.
+                 * @example Carne
+                 */
+                grupo?: string | null;
                 /** @example Cebolla */
                 nombre: string;
                 /** @example 1 */
@@ -3015,6 +3157,7 @@ export interface components {
         CategoriaId: number;
         ProductoId: number;
         IngredienteId: number;
+        GrupoOpcionesId: number;
         RepartoId: number;
         IncidenciaId: number;
         /** @description Id de la cuenta (el de `auth.users` y `perfiles`). */
@@ -3883,6 +4026,110 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["IngredienteNegocio"];
                 };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            404: components["responses"]["NoEncontrado"];
+        };
+    };
+    listarGruposOpciones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Grupos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrupoOpcionesNegocio"][];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+        };
+    };
+    crearGrupoOpciones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosGrupoOpciones"];
+            };
+        };
+        responses: {
+            /** @description Grupo creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrupoOpcionesNegocio"];
+                };
+            };
+            400: components["responses"]["Validacion"];
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            409: components["responses"]["Conflicto"];
+        };
+    };
+    editarGrupoOpciones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["GrupoOpcionesId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatosGrupoOpciones"];
+            };
+        };
+        responses: {
+            /** @description Grupo actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrupoOpcionesNegocio"];
+                };
+            };
+            400: components["responses"]["Validacion"];
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            404: components["responses"]["NoEncontrado"];
+            409: components["responses"]["Conflicto"];
+        };
+    };
+    borrarGrupoOpciones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["GrupoOpcionesId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Borrado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["NoAutenticado"];
             403: components["responses"]["Prohibido"];

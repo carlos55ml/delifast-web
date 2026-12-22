@@ -28,20 +28,36 @@ export function resumenLineas(lineas: LineaPedido[]): string {
     .join(" · ");
 }
 
+/** Cambio de una línea tal como llega del backend (pedido o ticket). */
+export type CambioLinea = { tipo: string; nombre: string; precio?: number | null; grupo?: string | null };
+
 /**
- * Cambios de una línea (v0.19.0): "Sin cebolla · + Bacon (1,00 €)". Primero lo quitado y
- * después los extras, como los manda el backend. Vacío si la línea no tiene cambios.
+ * Cambios de una línea: "Carne: Pollo · Sin cebolla · + Bacon (1,00 €)". Primero las opciones
+ * elegidas (v0.20.0), luego lo quitado y después los extras (v0.19.0), como los manda el backend.
+ * Un tipo que esta versión no conozca se ignora. Vacío si la línea no tiene cambios.
  */
 export function textoCambios(
-  modificaciones: { tipo: "SIN" | "EXTRA"; nombre: string; precio?: number | null }[] | undefined,
+  modificaciones: CambioLinea[] | undefined,
   { conPrecio = true, separador = " · ", minusculas = false } = {},
 ): string {
   return (modificaciones ?? [])
     .map((m) => {
       const nombre = minusculas ? m.nombre.toLowerCase() : m.nombre;
-      if (m.tipo === "SIN") return `${minusculas ? "sin" : "Sin"} ${minusculas ? nombre : nombre.toLowerCase()}`;
-      return `+ ${nombre}${conPrecio && m.precio ? ` (${euros(m.precio)})` : ""}`;
+      const precio = conPrecio && m.precio ? ` (${euros(m.precio)})` : "";
+      switch (m.tipo) {
+        case "OPCION": {
+          const grupo = m.grupo ?? "";
+          return `${minusculas ? grupo.toLowerCase() : grupo}: ${nombre}${precio}`;
+        }
+        case "SIN":
+          return `${minusculas ? "sin" : "Sin"} ${minusculas ? nombre : nombre.toLowerCase()}`;
+        case "EXTRA":
+          return `+ ${nombre}${precio}`;
+        default:
+          return "";
+      }
     })
+    .filter(Boolean)
     .join(separador);
 }
 

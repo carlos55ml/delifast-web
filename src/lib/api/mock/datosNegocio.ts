@@ -1,4 +1,4 @@
-import type { CambioEstado, CategoriaCarta, EmpleadoNegocio, IncidenciaNegocio, EstadoPedido, FranjaHorario, IngredienteNegocio, LineaPedido, MetodoPago, MiNegocio, Modificacion, PedidoNegocio, Perfil, ProductoCarta, RepartidorNegocio, TipoIngrediente } from "../tipos";
+import type { CambioEstado, CategoriaCarta, EmpleadoNegocio, GrupoDeProducto, GrupoOpcionesNegocio, IncidenciaNegocio, EstadoPedido, FranjaHorario, IngredienteNegocio, LineaPedido, MetodoPago, MiNegocio, Modificacion, PedidoNegocio, Perfil, ProductoCarta, RepartidorNegocio, TipoIngrediente } from "../tipos";
 import { PRIMER_ID_PEPE, codigoPedido, localidades, negocios, numeroPepe } from "./datos";
 
 export { codigoPedido };
@@ -120,6 +120,7 @@ const ing = (nombre: string, precioExtra: number | null = null, disponible = tru
 export const ingredientes: IngredienteSimulado[] = [
   ing("Lechuga"), ing("Tomate"), ing("Cebolla"), ing("Queso", 0.7), ing("Mayonesa"), ing("Huevo"),
   ing("Bacon", 1), ing("Huevo frito", 0.8), ing("Jalapeños", 0.6, false), ing("Pimientos"),
+  ing("Barbacoa"), ing("Ketchup"), ing("Mostaza miel"),
 ];
 export const siguienteIdIngrediente = () => siguienteIngrediente++;
 
@@ -140,13 +141,57 @@ ponerIngredientes("Menú DeliFast", ["Lechuga", "Tomate", "Cebolla", "Queso"], [
 ponerIngredientes("Bocadillo de lomo", ["Pimientos"], ["Queso", "Bacon"]);
 ponerIngredientes("Bocadillo vegetal", ["Lechuga", "Tomate", "Huevo", "Mayonesa"], []);
 
-/** El producto como lo devuelve la API: con sus ingredientes (base y después extras). */
+/** Grupos de opciones (v0.20.0): opciones = ingredientes del catálogo con su suplemento. */
+export type GrupoSimulado = Omit<GrupoOpcionesNegocio, "opciones" | "productos"> & {
+  opciones: { ingredienteId: number; suplemento: number }[];
+  activo: boolean;
+};
+let siguienteGrupo = 1;
+export const siguienteIdGrupo = () => siguienteGrupo++;
+const grupo = (nombre: string, minimo: number, maximo: number, gratis: number, opciones: [string, number][]): GrupoSimulado => ({
+  id: siguienteGrupo++, nombre, minimo, maximo, gratis, activo: true,
+  opciones: opciones.map(([n, suplemento]) => ({ ingredienteId: ingredientes.find((i) => i.nombre === n)!.id, suplemento })),
+});
+export const grupos: GrupoSimulado[] = [
+  grupo("Salsa", 1, 1, 0, [["Mayonesa", 0], ["Barbacoa", 0], ["Ketchup", 0], ["Mostaza miel", 0.3]]),
+  grupo("Toppings", 0, 2, 1, [["Bacon", 1], ["Huevo frito", 0.8], ["Jalapeños", 0.6], ["Queso", 0.7]]),
+];
+/** Grupos de cada producto, en su orden: id del producto → ids de grupo. */
+export const gruposDeProducto = new Map<number, number[]>();
+function ponerGrupos(producto: string, nombres: string[]) {
+  const p = carta.flatMap((c) => c.productos).find((x) => x.nombre === producto)!;
+  gruposDeProducto.set(p.id, nombres.map((n) => grupos.find((g) => g.nombre === n)!.id));
+}
+ponerGrupos("Nuggets (6 uds.)", ["Salsa"]);
+ponerGrupos("Hamburguesa de pollo", ["Salsa"]);
+ponerGrupos("Hamburguesa clásica", ["Toppings"]);
+
+/** El grupo como lo ve quien pide: opciones con su nombre y disponibilidad. */
+export function grupoDeProducto(g: GrupoSimulado): GrupoDeProducto {
+  const opciones = g.opciones
+    .map((o) => ({ o, i: ingredientes.find((x) => x.id === o.ingredienteId && x.activo) }))
+    .filter((x) => x.i)
+    .map(({ o, i }) => ({ ingredienteId: i!.id, nombre: i!.nombre, suplemento: o.suplemento, disponible: i!.disponible }));
+  return { id: g.id, nombre: g.nombre, minimo: g.minimo, maximo: g.maximo, gratis: g.gratis, opciones };
+}
+
+/** El grupo para N03d, con cuántos productos (no borrados) lo usan. */
+export function grupoApi(g: GrupoSimulado): GrupoOpcionesNegocio {
+  const productos = carta.flatMap((c) => c.productos).filter((p) => gruposDeProducto.get(p.id)?.includes(g.id)).length;
+  return { ...grupoDeProducto(g), productos };
+}
+
+/** El producto como lo devuelve la API: con sus ingredientes (base y después extras) y sus grupos. */
 export function conIngredientes(p: ProductoCarta): ProductoCarta {
   const lista = (ingredientesDeProducto.get(p.id) ?? [])
     .map((e) => ({ e, i: ingredientes.find((x) => x.id === e.ingredienteId && x.activo) }))
     .filter((x) => x.i)
     .map(({ e, i }) => ({ ingredienteId: i!.id, nombre: i!.nombre, tipo: e.tipo, precioExtra: i!.precioExtra, disponible: i!.disponible }));
-  return { ...p, ingredientes: [...lista.filter((x) => x.tipo === "BASE"), ...lista.filter((x) => x.tipo === "EXTRA")] };
+  const susGrupos = (gruposDeProducto.get(p.id) ?? [])
+    .map((id) => grupos.find((g) => g.id === id && g.activo))
+    .filter((g): g is GrupoSimulado => !!g)
+    .map(grupoDeProducto);
+  return { ...p, ingredientes: [...lista.filter((x) => x.tipo === "BASE"), ...lista.filter((x) => x.tipo === "EXTRA")], grupos: susGrupos };
 }
 
 /** El ingrediente con cuántos productos (no borrados) lo usan. */
@@ -178,6 +223,16 @@ export function conCambios(linea: LineaPedido, sin: string[], extras: string[]):
     ...extras.map((n) => ({ tipo: "EXTRA" as const, ingredienteId: ingredientes.find((i) => i.nombre === n)!.id, nombre: n, precio: precio(n) })),
   ];
   const precioUnitario = redondear(linea.precioUnitario + extras.reduce((s, n) => s + precio(n), 0));
+  return { ...linea, precioUnitario, importe: redondear(precioUnitario * linea.cantidad), modificaciones };
+}
+
+/** Añade al principio de la línea una opción elegida (v0.20.0), como "Salsa: Barbacoa". */
+export function conOpcion(linea: LineaPedido, nombreGrupo: string, opcion: string): LineaPedido {
+  const g = grupos.find((x) => x.nombre === nombreGrupo)!;
+  const i = ingredientes.find((x) => x.nombre === opcion)!;
+  const precio = g.opciones.find((o) => o.ingredienteId === i.id)?.suplemento ?? 0;
+  const precioUnitario = redondear(linea.precioUnitario + precio);
+  const modificaciones: Modificacion[] = [{ tipo: "OPCION", grupo: g.nombre, ingredienteId: i.id, nombre: i.nombre, precio }, ...(linea.modificaciones ?? [])];
   return { ...linea, precioUnitario, importe: redondear(precioUnitario * linea.cantidad), modificaciones };
 }
 
@@ -263,7 +318,7 @@ export const pedidos: PedidoNegocio[] = [
   crearPedido({ cliente: "Carmen Ruiz", estado: "LISTO", haceMin: 20, pago: "EFECTIVO", lineas: lineas([2, "Bocadillo de lomo"], [1, "Patatas fritas"], [2, "Refresco de cola"]), direccion: "C/ Carrera 12, 2º B · Osuna", telefono: "677 845 120" }),
   crearPedido({ cliente: "María López", estado: "EN_PREPARACION", haceMin: 15, pago: "EFECTIVO", lineas: lineas([1, "Hamburguesa doble"], [1, "Aros de cebolla"]), direccion: "Plaza Mayor 2 · Osuna", telefono: "654 778 019" }),
   crearPedido({ cliente: "Lucía Ramírez", estado: "RECIBIDO", haceMin: 8, pago: "EFECTIVO", lineas: lineas([2, "Hamburguesa clásica"], [1, "Patatas fritas"], [2, "Refresco de cola"]), direccion: "C/ Asistente 17 · Osuna", telefono: "698 120 455" }),
-  crearPedido({ cliente: "Antonio Pérez", estado: "RECIBIDO", haceMin: 3, pago: "TARJETA", lineas: [conCambios(lineas([1, "Menú DeliFast"])[0]!, ["Cebolla"], ["Bacon"]), ...lineas([1, "Nuggets (6 uds.)"], [1, "Refresco de cola"])], direccion: "Av. de la Constitución 8, 1º A · Osuna", telefono: "612 345 678", nota: "Llamar al timbre, por favor." }),
+  crearPedido({ cliente: "Antonio Pérez", estado: "RECIBIDO", haceMin: 3, pago: "TARJETA", lineas: [conCambios(lineas([1, "Menú DeliFast"])[0]!, ["Cebolla"], ["Bacon"]), conOpcion(lineas([1, "Nuggets (6 uds.)"])[0]!, "Salsa", "Barbacoa"), ...lineas([1, "Refresco de cola"])], direccion: "Av. de la Constitución 8, 1º A · Osuna", telefono: "612 345 678", nota: "Llamar al timbre, por favor." }),
   // Ya entregado hoy por Juan (sale en "Entregados" de su vista). Va al final para no mover los números de N01.
   // Pedido por teléfono (RF-32) ya en reparto con Juan: etiqueta "Teléfono" en N01, R01 y R07.
   crearPedido({ cliente: "Pablo Ruiz", estado: "EN_REPARTO", haceMin: 28, pago: "TARJETA", lineas: lineas([1, "Hamburguesa clásica"], [1, "Patatas fritas"]), direccion: "C/ Gordillo 5 · Osuna", telefono: "688 201 334", repartidor: juan, creadoPor: "Pepe García" }),

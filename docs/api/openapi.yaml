@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: DeliFast API
-  version: 0.19.0
+  version: 0.20.0
   description: |
     Contrato REST de la API de DeliFast (Spring Boot). Es la fuente de verdad compartida
     entre `DeliFast_Web` (que genera sus tipos con `npm run api:types`) y `DeliFast_Backend`
@@ -60,6 +60,17 @@ info:
       hechos, sus tickets y sus reimpresiones no cambian si la carta cambia. Los campos nuevos
       son opcionales: los clientes antiguos siguen pidiendo sin personalizar. La nota del
       pedido se mantiene para lo demás.
+    - Grupos de opciones (v0.20.0): listas de las que el cliente elige, como la carne del
+      bocadillo, la salsa de la hamburguesa o el ingrediente de la pizza
+      (`/negocio/grupos-opciones`). Un grupo es del negocio y se reutiliza en varios productos;
+      sus opciones son ingredientes del catálogo con un `suplemento` (0 = sin coste) y su agotado
+      es el del ingrediente. Se eligen entre `minimo` y `maximo` (lo normal, "Elige 1 ·
+      obligatorio", es 1 y 1); las `gratis` más caras de las elegidas no pagan su suplemento.
+      Cada producto enlaza grupos en orden (`grupos` en el formulario y en la carta). Al pedir,
+      cada línea lleva `opciones` (`grupoId` e `ingredienteIds`); el backend comprueba mínimo,
+      máximo y agotados (422) y suma los suplementos a `precioUnitario`. La elección se guarda
+      como una modificación más con `tipo: OPCION` y `grupo` (nombre del grupo copiado), antes
+      de los SIN y EXTRA. Los clientes deben ignorar un `tipo` de modificación que no conozcan.
 servers:
   - url: http://localhost:8080
     description: Desarrollo local
@@ -759,6 +770,77 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/IngredienteNegocio" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /negocio/grupos-opciones:
+    get:
+      tags: [Negocio · Carta]
+      operationId: listarGruposOpciones
+      summary: Grupos de opciones del negocio (N03d)
+      description: Grupos no borrados por nombre, con sus opciones y cuántos productos los usan.
+      responses:
+        "200":
+          description: Grupos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/GrupoOpcionesNegocio" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+    post:
+      tags: [Negocio · Carta]
+      operationId: crearGrupoOpciones
+      summary: Nuevo grupo de opciones (N20)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosGrupoOpciones" }
+      responses:
+        "201":
+          description: Grupo creado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GrupoOpcionesNegocio" }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+
+  /negocio/grupos-opciones/{id}:
+    parameters:
+      - $ref: "#/components/parameters/GrupoOpcionesId"
+    put:
+      tags: [Negocio · Carta]
+      operationId: editarGrupoOpciones
+      summary: Editar un grupo de opciones
+      description: Los productos que lo usan lo ven al momento; los pedidos ya hechos no cambian. 409 si el nombre ya existe.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosGrupoOpciones" }
+      responses:
+        "200":
+          description: Grupo actualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GrupoOpcionesNegocio" }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+    delete:
+      tags: [Negocio · Carta]
+      operationId: borrarGrupoOpciones
+      summary: Borrar un grupo de opciones (se quita de todos los productos)
+      description: Borrado lógico; los pedidos antiguos conservan su copia.
+      responses:
+        "204": { description: Borrado }
         "401": { $ref: "#/components/responses/NoAutenticado" }
         "403": { $ref: "#/components/responses/Prohibido" }
         "404": { $ref: "#/components/responses/NoEncontrado" }
@@ -2317,6 +2399,11 @@ components:
       in: path
       required: true
       schema: { type: integer, format: int64 }
+    GrupoOpcionesId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
     RepartoId:
       name: id
       in: path
@@ -2598,6 +2685,22 @@ components:
           type: [array, "null"]
           maxItems: 30
           items: { type: integer, format: int64 }
+        opciones:
+          type: [array, "null"]
+          maxItems: 10
+          description: |
+            (v0.20.0) Lo elegido en cada grupo de opciones del producto. Cada grupo del producto
+            debe cumplir su mínimo y su máximo (un grupo obligatorio sin elegir da 422); un
+            grupo que el producto no tiene, una opción que no es del grupo o una agotada dan 422.
+          items:
+            type: object
+            required: [grupoId, ingredienteIds]
+            properties:
+              grupoId: { type: integer, format: int64 }
+              ingredienteIds:
+                type: array
+                maxItems: 30
+                items: { type: integer, format: int64 }
 
     MetodoPago:
       type: string
@@ -2865,6 +2968,73 @@ components:
           type: array
           description: (v0.19.0) Primero los de base y después los extras, en el orden del producto.
           items: { $ref: "#/components/schemas/IngredienteDeProducto" }
+        grupos:
+          type: array
+          description: (v0.20.0) Grupos de opciones del producto, en su orden.
+          items: { $ref: "#/components/schemas/GrupoDeProducto" }
+
+    GrupoDeProducto:
+      type: object
+      description: |
+        (v0.20.0) Grupo de opciones tal como se elige en un producto. Se eligen entre `minimo` y
+        `maximo` opciones (1 y 1 = "Elige 1 · obligatorio"; minimo 0 = opcional). Las `gratis`
+        más caras de las elegidas no pagan su suplemento.
+      required: [id, nombre, minimo, maximo, gratis, opciones]
+      properties:
+        id: { type: integer, format: int64 }
+        nombre: { type: string, examples: [Carne] }
+        minimo: { type: integer, minimum: 0, examples: [1] }
+        maximo: { type: integer, minimum: 1, examples: [1] }
+        gratis: { type: integer, minimum: 0, examples: [0] }
+        opciones:
+          type: array
+          items: { $ref: "#/components/schemas/OpcionDeGrupo" }
+
+    OpcionDeGrupo:
+      type: object
+      required: [ingredienteId, nombre, suplemento, disponible]
+      properties:
+        ingredienteId: { type: integer, format: int64 }
+        nombre: { type: string, examples: [Pollo] }
+        suplemento: { type: number, minimum: 0, description: Se suma al precio del producto (0 = sin coste)., examples: [0] }
+        disponible: { type: boolean, description: false = agotado; se ve pero no se puede elegir. }
+
+    GrupoOpcionesNegocio:
+      type: object
+      required: [id, nombre, minimo, maximo, gratis, opciones, productos]
+      properties:
+        id: { type: integer, format: int64 }
+        nombre: { type: string, examples: [Carne] }
+        minimo: { type: integer, minimum: 0 }
+        maximo: { type: integer, minimum: 1 }
+        gratis: { type: integer, minimum: 0 }
+        opciones:
+          type: array
+          items: { $ref: "#/components/schemas/OpcionDeGrupo" }
+        productos: { type: integer, description: Productos no borrados que usan el grupo. }
+
+    DatosGrupoOpciones:
+      type: object
+      description: |
+        (v0.20.0) Alta o edición de un grupo. "Elige 1 · obligatorio" = minimo 1, maximo 1, gratis 0.
+        Debe cumplirse minimo ≤ maximo ≤ número de opciones y gratis ≤ maximo (si no, 400).
+      required: [nombre, minimo, maximo, gratis, opciones]
+      properties:
+        nombre: { type: string, minLength: 1, maxLength: 60, description: Único entre los grupos del negocio (sin distinguir mayúsculas). }
+        minimo: { type: integer, minimum: 0, maximum: 30 }
+        maximo: { type: integer, minimum: 1, maximum: 30 }
+        gratis: { type: integer, minimum: 0, maximum: 30 }
+        opciones:
+          type: array
+          minItems: 1
+          maxItems: 30
+          description: Ingredientes del catálogo del negocio, sin repetir, en el orden en que se muestran.
+          items:
+            type: object
+            required: [ingredienteId]
+            properties:
+              ingredienteId: { type: integer, format: int64 }
+              suplemento: { type: [number, "null"], minimum: 0, maximum: 99.99, description: Null = 0. }
 
     IngredienteDeProducto:
       type: object
@@ -2908,9 +3078,13 @@ components:
       description: |
         (v0.19.0) Cambio de una línea de pedido, copiado al hacer el pedido. SIN = ingrediente de
         base quitado (precio 0); EXTRA = añadido (su precio ya está sumado en `precioUnitario`).
+        OPCION (v0.20.0) = elegida en un grupo de opciones; `grupo` es el nombre del grupo y
+        `precio` el suplemento pagado (0 si no tiene o le tocó gratis). Van primero las OPCION,
+        luego SIN y luego EXTRA. Un cliente debe ignorar un `tipo` que no conozca.
       required: [tipo, nombre, precio]
       properties:
-        tipo: { type: string, enum: [SIN, EXTRA] }
+        tipo: { type: string, enum: [SIN, EXTRA, OPCION] }
+        grupo: { type: [string, "null"], description: (v0.20.0) Nombre del grupo en OPCION; null en SIN y EXTRA., examples: [Carne] }
         ingredienteId:
           type: [integer, "null"]
           format: int64
@@ -2943,6 +3117,13 @@ components:
             properties:
               ingredienteId: { type: integer, format: int64 }
               tipo: { $ref: "#/components/schemas/TipoIngrediente" }
+        grupos:
+          type: [array, "null"]
+          maxItems: 10
+          description: |
+            (v0.20.0) Ids de los grupos de opciones del producto, en su orden, sin repetir y del
+            negocio (si no, 400). Al editar, null u omitido = no se tocan.
+          items: { type: integer, format: int64 }
 
     FormularioProducto:
       type: object
@@ -2964,7 +3145,7 @@ components:
         importe: { type: number, description: precioUnitario × cantidad. }
         modificaciones:
           type: array
-          description: (v0.19.0) Primero lo quitado y después los extras. precioUnitario ya incluye los extras.
+          description: (v0.19.0) Primero las opciones elegidas (v0.20.0), luego lo quitado y después los extras. precioUnitario ya incluye extras y suplementos.
           items: { $ref: "#/components/schemas/Modificacion" }
 
     CambioEstado:
@@ -3421,6 +3602,10 @@ components:
               nombre: { type: string, examples: [Bacon] }
               precio: { type: number, examples: [1.0] }
               disponible: { type: boolean }
+        grupos:
+          type: array
+          description: (v0.20.0) Grupos de opciones en su orden; el cliente elige en cada uno (`opciones` al pedir).
+          items: { $ref: "#/components/schemas/GrupoDeProducto" }
 
     CartaCliente:
       type: object
@@ -3530,11 +3715,11 @@ components:
                 format: int64
                 description: Nulo si el producto se borró después.
               nombreProducto: { type: string }
-              precioUnitario: { type: number, description: Incluye los extras (v0.19.0). }
+              precioUnitario: { type: number, description: Incluye los extras (v0.19.0) y los suplementos de las opciones (v0.20.0). }
               cantidad: { type: integer }
               modificaciones:
                 type: array
-                description: (v0.19.0) Lo quitado y los extras de la línea.
+                description: (v0.19.0) Las opciones elegidas (v0.20.0), lo quitado y los extras de la línea.
                 items: { $ref: "#/components/schemas/Modificacion" }
         historial:
           type: array
@@ -3934,13 +4119,16 @@ components:
         modificaciones:
           type: array
           description: |
-            (v0.19.0) Lo quitado (SIN) y los extras (EXTRA) de la línea, en ese orden. Se imprimen
-            debajo de la línea en grande ("SIN cebolla", "+ Bacon"). `precio` es null en COCINA y
-            en SIN. Un ticket guardado antes de la v0.19.0 no trae el campo.
+            (v0.19.0) Las opciones elegidas (OPCION, v0.20.0), lo quitado (SIN) y los extras
+            (EXTRA) de la línea, en ese orden. Se imprimen debajo de la línea en grande
+            ("CARNE: POLLO", "SIN cebolla", "+ Bacon"). `precio` es null en COCINA, en SIN y en una
+            OPCION sin suplemento. Un ticket guardado antes de la v0.19.0 no trae el campo. El
+            agente debe ignorar un `tipo` que no conozca.
           items:
             type: object
             required: [tipo, nombre]
             properties:
-              tipo: { type: string, enum: [SIN, EXTRA] }
+              tipo: { type: string, enum: [SIN, EXTRA, OPCION] }
+              grupo: { type: [string, "null"], description: (v0.20.0) Nombre del grupo en OPCION., examples: [Carne] }
               nombre: { type: string, examples: [Cebolla] }
               precio: { type: [number, "null"], examples: [1.0] }

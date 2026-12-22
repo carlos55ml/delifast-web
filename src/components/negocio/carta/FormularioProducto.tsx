@@ -7,17 +7,19 @@ import { Interruptor } from "@/components/ui/Interruptor";
 import { Modal } from "@/components/ui/Modal";
 import { SelectorImagen } from "@/components/ui/SelectorImagen";
 import { api, datos, erroresPorCampo, formulario } from "@/lib/api/client";
-import type { CategoriaCarta, DatosProducto, IngredienteNegocio, ProductoCarta, TipoIngrediente } from "@/lib/api/tipos";
+import type { CategoriaCarta, DatosProducto, GrupoOpcionesNegocio, IngredienteNegocio, ProductoCarta, TipoIngrediente } from "@/lib/api/tipos";
 import { euros, importeEditable, leerImporte } from "@/lib/formato";
+import { textoRegla } from "@/lib/opciones";
+import { FormularioGrupo } from "./VistaGrupos";
 import { FormularioIngrediente } from "./VistaIngredientes";
 import { FotoProducto } from "./VistaCarta";
 
-type Errores = Partial<Record<"nombre" | "precio" | "categoriaId" | "descripcion" | "foto" | "ingredientes", string>>;
+type Errores = Partial<Record<"nombre" | "precio" | "categoriaId" | "descripcion" | "foto" | "ingredientes" | "grupos", string>>;
 type Elegido = { ingredienteId: number; tipo: TipoIngrediente };
 
 
 /** Alta y edición de un producto con su foto (RF-17). */
-export function FormularioProducto({ abierto, producto, categorias, categoriaInicial, ingredientes, onIngredienteCreado, onCerrar, onGuardado }: {
+export function FormularioProducto({ abierto, producto, categorias, categoriaInicial, ingredientes, onIngredienteCreado, grupos, onGrupoCreado, onCerrar, onGuardado }: {
   abierto: boolean;
   producto?: ProductoCarta;
   categorias: CategoriaCarta[];
@@ -25,6 +27,9 @@ export function FormularioProducto({ abierto, producto, categorias, categoriaIni
   /** Catálogo del negocio (v0.19.0). */
   ingredientes: IngredienteNegocio[];
   onIngredienteCreado: (i: IngredienteNegocio) => void;
+  /** Grupos de opciones del negocio (v0.20.0). */
+  grupos: GrupoOpcionesNegocio[];
+  onGrupoCreado: (g: GrupoOpcionesNegocio) => void;
   onCerrar: () => void;
   onGuardado: (producto: ProductoCarta) => void;
 }) {
@@ -38,6 +43,8 @@ export function FormularioProducto({ abierto, producto, categorias, categoriaIni
           categoriaInicial={categoriaInicial}
           ingredientes={ingredientes}
           onIngredienteCreado={onIngredienteCreado}
+          grupos={grupos}
+          onGrupoCreado={onGrupoCreado}
           onCerrar={onCerrar}
           onGuardado={onGuardado}
         />
@@ -46,11 +53,14 @@ export function FormularioProducto({ abierto, producto, categorias, categoriaIni
   );
 }
 
-function Contenido({ producto, categorias, categoriaInicial, ingredientes, onIngredienteCreado, onCerrar, onGuardado }: Omit<Parameters<typeof FormularioProducto>[0], "abierto">) {
+function Contenido({ producto, categorias, categoriaInicial, ingredientes, onIngredienteCreado, grupos, onGrupoCreado, onCerrar, onGuardado }: Omit<Parameters<typeof FormularioProducto>[0], "abierto">) {
   const [disponible, setDisponible] = useState(producto?.disponible ?? true);
   // Primero los de base y después los extras, en el orden en que se eligen.
   const [elegidos, setElegidos] = useState<Elegido[]>(() => (producto?.ingredientes ?? []).map(({ ingredienteId, tipo }) => ({ ingredienteId, tipo })));
   const [crear, setCrear] = useState<{ nombre: string; tipo: TipoIngrediente }>();
+  // Grupos de opciones del producto, en orden (v0.20.0).
+  const [gruposElegidos, setGruposElegidos] = useState<number[]>(() => (producto?.grupos ?? []).map((g) => g.id));
+  const [crearGrupo, setCrearGrupo] = useState(false);
   const [foto, setFoto] = useState<{ archivo?: File; quitar: boolean }>({ quitar: false });
   const [errores, setErrores] = useState<Errores>({});
   const [errorGeneral, setErrorGeneral] = useState<string>();
@@ -68,6 +78,7 @@ function Contenido({ producto, categorias, categoriaInicial, ingredientes, onIng
       disponible,
       quitarFoto: foto.quitar,
       ingredientes: [...elegidos.filter((e) => e.tipo === "BASE"), ...elegidos.filter((e) => e.tipo === "EXTRA")],
+      grupos: gruposElegidos,
     };
     const nuevos: Errores = {};
     if (!datosProducto.nombre) nuevos.nombre = "Escribe el nombre del producto";
@@ -152,6 +163,15 @@ function Contenido({ producto, categorias, categoriaInicial, ingredientes, onIng
       />
       {errores.ingredientes && <p role="alert" className="texto-pequeno text-estado-error">{errores.ingredientes}</p>}
 
+      <SelectorGrupos
+        elegidos={gruposElegidos}
+        grupos={grupos}
+        anteriores={producto?.grupos ?? []}
+        onCambio={setGruposElegidos}
+        onCrear={() => setCrearGrupo(true)}
+      />
+      {errores.grupos && <p role="alert" className="texto-pequeno text-estado-error">{errores.grupos}</p>}
+
       {errorGeneral && <p role="alert" className="texto-pequeno text-estado-error">{errorGeneral}</p>}
 
       <div className="flex justify-end gap-3">
@@ -170,6 +190,17 @@ function Contenido({ producto, categorias, categoriaInicial, ingredientes, onIng
         if (crear && (crear.tipo === "BASE" || i.precioExtra != null)) setElegidos((l) => [...l, { ingredienteId: i.id, tipo: crear.tipo }]);
         else setErrores((e) => ({ ...e, ingredientes: `${i.nombre} se ha creado sin precio: solo puede ir de base.` }));
         setCrear(undefined);
+      }}
+    />
+    <FormularioGrupo
+      abierto={crearGrupo}
+      ingredientes={ingredientes}
+      onIngredienteCreado={onIngredienteCreado}
+      onCerrar={() => setCrearGrupo(false)}
+      onGuardado={(g) => {
+        onGrupoCreado(g);
+        setGruposElegidos((l) => [...l, g.id]);
+        setCrearGrupo(false);
       }}
     />
     </>
@@ -297,6 +328,93 @@ function SelectorIngredientes({ titulo, ayuda, tipo, elegidos, catalogo, onCambi
                 </button>
               </li>
             )}
+          </ul>
+        )}
+      </div>
+    </fieldset>
+  );
+}
+
+/**
+ * N19c Grupos de opciones del producto: chips "Carne · Elige 1 · obligatorio" en el orden en que
+ * se muestran al cliente y un desplegable "+ Añadir grupo" con «Crear grupo nuevo» al final.
+ */
+function SelectorGrupos({ elegidos, grupos, anteriores, onCambio, onCrear }: {
+  elegidos: number[];
+  grupos: GrupoOpcionesNegocio[];
+  /** Los que ya tenía el producto, por si el listado de grupos aún no ha llegado. */
+  anteriores: { id: number; nombre: string; minimo: number; maximo: number; gratis: number }[];
+  onCambio: (l: number[]) => void;
+  onCrear: () => void;
+}) {
+  const id = useId();
+  const [abierto, setAbierto] = useState(false);
+  const porId = new Map<number, (typeof anteriores)[number]>([...anteriores, ...grupos].map((g) => [g.id, g]));
+  const libres = grupos.filter((g) => !elegidos.includes(g.id));
+
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="texto-etiqueta text-neutro-texto-secundario">Grupos de opciones</legend>
+      <p className="texto-pequeno text-neutro-texto-secundario">
+        El cliente elige de una lista: la carne del bocadillo, la salsa de la hamburguesa… Se muestran en este orden.
+      </p>
+      {elegidos.length > 0 && (
+        <ul className="flex flex-wrap gap-2">
+          {elegidos.map((gid) => {
+            const g = porId.get(gid);
+            const nombre = g?.nombre ?? "Grupo";
+            return (
+              <li key={gid} className="flex items-center gap-1 rounded-full border border-neutro-borde bg-neutro-fondo py-1 pr-1 pl-3 texto-pequeno">
+                {nombre}
+                {g && <span className="text-neutro-texto-secundario">· {textoRegla(g)}</span>}
+                <button
+                  type="button"
+                  aria-label={`Quitar ${nombre}`}
+                  onClick={() => onCambio(elegidos.filter((x) => x !== gid))}
+                  className="flex size-6 cursor-pointer items-center justify-center rounded-full hover:bg-white focus-visible:outline-2 focus-visible:outline-marca-rojo"
+                >
+                  ×
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <div className="relative" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setAbierto(false); }}>
+        <Boton
+          tipo="fantasma"
+          onClick={() => setAbierto((a) => !a)}
+          aria-expanded={abierto}
+          aria-controls={`${id}-lista`}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && abierto) { e.stopPropagation(); e.preventDefault(); setAbierto(false); }
+          }}
+        >
+          + Añadir grupo
+        </Boton>
+        {abierto && (
+          <ul id={`${id}-lista`} className="absolute top-full left-0 z-10 mt-1 max-h-56 w-full max-w-[24rem] overflow-y-auto rounded-[0.625rem] border border-neutro-borde bg-white py-1 shadow-tarjeta">
+            {libres.map((g) => (
+              <li key={g.id}>
+                <button
+                  type="button"
+                  onClick={() => { onCambio([...elegidos, g.id]); setAbierto(false); }}
+                  className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left texto-normal hover:bg-neutro-fondo focus-visible:bg-neutro-fondo focus-visible:outline-none"
+                >
+                  {g.nombre}
+                  <span className="texto-pequeno text-neutro-texto-secundario">{textoRegla(g)}</span>
+                </button>
+              </li>
+            ))}
+            <li className={libres.length ? "border-t border-neutro-borde" : ""}>
+              <button
+                type="button"
+                onClick={() => { setAbierto(false); onCrear(); }}
+                className="w-full cursor-pointer px-4 py-2 text-left texto-destacado text-marca-rojo hover:bg-neutro-fondo focus-visible:bg-neutro-fondo focus-visible:outline-none"
+              >
+                + Crear grupo nuevo
+              </button>
+            </li>
           </ul>
         )}
       </div>

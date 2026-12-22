@@ -114,10 +114,11 @@ function htmlTicket({ tipo, pedido, lineas }: Ticket, negocio: MiNegocio | undef
     .map((l) => (cocina
       ? `<tr><td class="cant grande">${l.cantidad}×</td><td class="grande">${escapar(l.nombreProducto)}</td></tr>`
       : `<tr><td class="cant">${l.cantidad}×</td><td>${escapar(l.nombreProducto)}</td><td class="dcha">${euros(l.importe)}</td></tr>`)
-      // Cambios de la línea (v0.19.0) en grande debajo: "SIN cebolla", "+ Bacon".
-      + (l.modificaciones ?? []).map((m) => {
-        const texto = m.tipo === "SIN" ? `SIN ${m.nombre.toLowerCase()}` : `+ ${m.nombre}`;
-        const precio = !cocina && m.tipo === "EXTRA" && m.precio ? euros(m.precio) : "";
+      // Cambios de la línea en grande debajo: "CARNE: POLLO" (v0.20.0), "SIN cebolla", "+ Bacon".
+      + (l.modificaciones ?? []).filter((m) => ["OPCION", "SIN", "EXTRA"].includes(m.tipo)).map((m) => {
+        const texto = m.tipo === "OPCION" ? `${(m.grupo ?? "").toUpperCase()}: ${m.nombre.toUpperCase()}`
+          : m.tipo === "SIN" ? `SIN ${m.nombre.toLowerCase()}` : `+ ${m.nombre}`;
+        const precio = !cocina && m.tipo !== "SIN" && m.precio ? euros(m.precio) : "";
         return `<tr><td></td><td class="grande">${escapar(texto)}</td>${cocina ? "" : `<td class="dcha">${precio}</td>`}</tr>`;
       }).join(""))
     .join("");

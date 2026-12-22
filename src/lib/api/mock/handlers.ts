@@ -1,14 +1,14 @@
 import { rolDemoNavegador } from "@/lib/auth/demo";
 import { TEXTO_TIPO_INCIDENCIA } from "@/lib/formato";
 import type {
-  AltaMiembro, AltaNegocio, DatosIngrediente, DatosMiembro, DatosMiNegocio, DatosNegocio, DatosProducto, LineaPedido, Modificacion, EstadoIncidencia, EstadoPedido, FranjaHorario, NegocioAdmin,
+  AltaMiembro, AltaNegocio, DatosGrupoOpciones, DatosIngrediente, DatosMiembro, DatosMiNegocio, DatosNegocio, DatosProducto, LineaPedido, Modificacion, EstadoIncidencia, EstadoPedido, FranjaHorario, NegocioAdmin,
   MetodoPago, NuevoPedidoNegocio, PedidoNegocio, PerfilRepartidor, Problema, ProductoCarta, RepartoRepartidor, ResumenAdmin, TipoIncidencia,
 } from "../tipos";
 import { incidencias, localidades, negocios, repartidoresEnRuta } from "./datos";
 import { estadisticasSimuladas } from "./estadisticas";
 import { actualizarImpresion, descartarTrabajos, encolarTrabajos, responderImpresion } from "./impresion";
 import { aDetalle, aFila, csv, filtrar, resumir, todosLosPedidos } from "./historico";
-import { carta, conIngredientes, crearPedido, empleados, ingredienteApi, ingredientes, ingredientesDeProducto, siguienteIdIngrediente, incidenciasNegocio, miNegocio, pedidos, perfilNegocio, perfilRepartidor, programarIncidenciaSimulada, repartidores } from "./datosNegocio";
+import { carta, conIngredientes, crearPedido, empleados, grupoApi, grupos, gruposDeProducto, ingredienteApi, ingredientes, ingredientesDeProducto, siguienteIdGrupo, siguienteIdIngrediente, incidenciasNegocio, miNegocio, pedidos, perfilNegocio, perfilRepartidor, programarIncidenciaSimulada, repartidores } from "./datosNegocio";
 
 /**
  * Simulador de la API (estilo MSW): responde en el navegador a las rutas del contrato
@@ -77,8 +77,39 @@ function validarProducto(d: Partial<DatosProducto>): string[] {
     else if (e.tipo === "EXTRA" && i.precioExtra == null) errores.push(`ingredientes: ${i.nombre} no tiene precio y no puede ser extra`);
     vistos.add(e.ingredienteId);
   }
+  // Grupos de opciones (v0.20.0): del negocio, sin repetir, como mucho 10.
+  if ((d.grupos ?? []).length > 10) errores.push("grupos: como mucho 10");
+  if (new Set(d.grupos ?? []).size !== (d.grupos ?? []).length || (d.grupos ?? []).some((g) => !grupos.some((x) => x.id === g && x.activo)))
+    errores.push("grupos: hay un grupo repetido o que no es del negocio");
   return errores;
 }
+
+const gruposOrdenados = () => grupos.filter((g) => g.activo).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+
+/** Como GrupoOpcionesService: mínimo ≤ máximo ≤ opciones, gratis ≤ máximo, opciones del catálogo sin repetir. */
+function validarGrupo(d: Partial<DatosGrupoOpciones>, editando?: number): Response | undefined {
+  const errores: string[] = [];
+  const opciones = d.opciones ?? [];
+  if (!d.nombre?.trim()) errores.push("nombre: no puede estar vacío");
+  else if (d.nombre.trim().length > 60) errores.push("nombre: máximo 60 caracteres");
+  if (!opciones.length) errores.push("opciones: añade al menos una opción");
+  const ids = opciones.map((o) => o.ingredienteId);
+  if (new Set(ids).size !== ids.length || ids.some((i) => !ingredientes.some((x) => x.id === i && x.activo)))
+    errores.push("opciones: hay una opción repetida o que no es del catálogo");
+  if (opciones.some((o) => o.suplemento != null && !(o.suplemento >= 0 && o.suplemento <= 99.99))) errores.push("opciones: el suplemento debe estar entre 0 y 99,99");
+  const { minimo = -1, maximo = 0, gratis = -1 } = d;
+  if (!(minimo >= 0) || minimo > maximo) errores.push("minimo: debe estar entre 0 y el máximo");
+  if (!(maximo >= 1) || maximo > opciones.length) errores.push("maximo: debe estar entre 1 y el número de opciones");
+  if (!(gratis >= 0) || gratis > maximo) errores.push("gratis: debe estar entre 0 y el máximo");
+  if (errores.length) return problema(400, "Datos de entrada no válidos", { errores });
+  if (grupos.some((g) => g.activo && g.id !== editando && g.nombre.toLowerCase() === d.nombre!.trim().toLowerCase()))
+    return problema(409, `Ya tienes un grupo llamado ${d.nombre!.trim()}`);
+}
+
+const datosDeGrupo = (d: DatosGrupoOpciones) => ({
+  nombre: d.nombre.trim(), minimo: d.minimo, maximo: d.maximo, gratis: d.gratis,
+  opciones: d.opciones.map((o) => ({ ingredienteId: o.ingredienteId, suplemento: Math.round((o.suplemento ?? 0) * 100) / 100 })),
+});
 
 const ingredientesOrdenados = () => ingredientes.filter((i) => i.activo).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
 
@@ -93,8 +124,28 @@ function validarIngrediente(d: Partial<DatosIngrediente>, editando?: number): Re
 }
 
 /** Línea del pedido con sus cambios, validada como en el backend (CestaPedido). */
-function lineaConCambios(producto: ProductoCarta, l: { cantidad: number; sin?: number[] | null; extras?: number[] | null }): LineaPedido | string {
+function lineaConCambios(producto: ProductoCarta, l: {
+  cantidad: number; sin?: number[] | null; extras?: number[] | null; opciones?: { grupoId: number; ingredienteIds: number[] }[] | null;
+}): LineaPedido | string {
   const p = conIngredientes(producto);
+  // Opciones (v0.20.0), validadas como CestaPedido.opciones: las "gratis" más caras no pagan.
+  const opciones: Modificacion[] = [];
+  for (const o of l.opciones ?? []) if (!(p.grupos ?? []).some((g) => g.id === o.grupoId)) return `${p.nombre} no tiene el grupo de opciones ${o.grupoId}`;
+  for (const g of p.grupos ?? []) {
+    const ids = [...new Set((l.opciones ?? []).filter((o) => o.grupoId === g.id).flatMap((o) => o.ingredienteIds))];
+    if (ids.length < g.minimo) return g.minimo === 1 ? `Elige ${g.nombre.toLowerCase()} para ${p.nombre}` : `Elige al menos ${g.minimo} en ${g.nombre.toLowerCase()} para ${p.nombre}`;
+    if (ids.length > g.maximo) return `En ${g.nombre.toLowerCase()} se pueden elegir como mucho ${g.maximo}`;
+    const elegidas = [];
+    for (const id of ids) {
+      const op = g.opciones.find((x) => x.ingredienteId === id);
+      if (!op) return `${g.nombre} no tiene la opción ${id}`;
+      if (!op.disponible) return `${op.nombre} está agotado`;
+      elegidas.push(op);
+    }
+    const gratis = new Set([...elegidas].sort((a, b) => b.suplemento - a.suplemento).slice(0, g.gratis).map((x) => x.ingredienteId));
+    for (const op of g.opciones.filter((x) => ids.includes(x.ingredienteId)))
+      opciones.push({ tipo: "OPCION", grupo: g.nombre, ingredienteId: op.ingredienteId, nombre: op.nombre, precio: gratis.has(op.ingredienteId) ? 0 : op.suplemento });
+  }
   const de = (tipo: "BASE" | "EXTRA") => (p.ingredientes ?? []).filter((i) => i.tipo === tipo);
   for (const id of l.sin ?? []) if (!de("BASE").some((i) => i.ingredienteId === id)) return `${p.nombre} no lleva el ingrediente ${id}: no se puede quitar`;
   for (const id of l.extras ?? []) {
@@ -103,6 +154,7 @@ function lineaConCambios(producto: ProductoCarta, l: { cantidad: number; sin?: n
     if (!extra.disponible) return `El extra ${extra.nombre} está agotado`;
   }
   const modificaciones: Modificacion[] = [
+    ...opciones,
     ...de("BASE").filter((i) => l.sin?.includes(i.ingredienteId)).map((i) => ({ tipo: "SIN" as const, ingredienteId: i.ingredienteId, nombre: i.nombre, precio: 0 })),
     ...de("EXTRA").filter((i) => l.extras?.includes(i.ingredienteId)).map((i) => ({ tipo: "EXTRA" as const, ingredienteId: i.ingredienteId, nombre: i.nombre, precio: i.precioExtra ?? 0 })),
   ];
@@ -285,6 +337,36 @@ export async function responderSimulado(request: Request, schemaPath: string): P
     case "GET /negocio/carta":
       return json([...carta].sort((a, b) => a.orden - b.orden).map((c) => ({ ...c, productos: c.productos.map(conIngredientes) })));
 
+    case "GET /negocio/grupos-opciones":
+      return json(gruposOrdenados().map(grupoApi));
+
+    case "POST /negocio/grupos-opciones": {
+      const d = (await request.json()) as DatosGrupoOpciones;
+      const error = validarGrupo(d);
+      if (error) return error;
+      const nuevo = { id: siguienteIdGrupo(), ...datosDeGrupo(d), activo: true };
+      grupos.push(nuevo);
+      return json(grupoApi(nuevo), 201, { Location: `/negocio/grupos-opciones/${nuevo.id}` });
+    }
+
+    case "PUT /negocio/grupos-opciones/{id}": {
+      const g = grupos.find((x) => x.id === id && x.activo);
+      if (!g) return problema(404, `No existe el grupo de opciones ${id}`);
+      const d = (await request.json()) as DatosGrupoOpciones;
+      const error = validarGrupo(d, id);
+      if (error) return error;
+      Object.assign(g, datosDeGrupo(d));
+      return json(grupoApi(g));
+    }
+
+    case "DELETE /negocio/grupos-opciones/{id}": {
+      const g = grupos.find((x) => x.id === id && x.activo);
+      if (!g) return problema(404, `No existe el grupo de opciones ${id}`);
+      g.activo = false;
+      for (const [p, lista] of gruposDeProducto) gruposDeProducto.set(p, lista.filter((x) => x !== id));
+      return new Response(null, { status: 204 });
+    }
+
     case "GET /negocio/ingredientes":
       return json(ingredientesOrdenados().map(ingredienteApi));
 
@@ -322,6 +404,7 @@ export async function responderSimulado(request: Request, schemaPath: string): P
       if (!i) return problema(404, `No existe el ingrediente ${id}`);
       i.activo = false;
       for (const [p, lista] of ingredientesDeProducto) ingredientesDeProducto.set(p, lista.filter((e) => e.ingredienteId !== id));
+      for (const g of grupos) g.opciones = g.opciones.filter((o) => o.ingredienteId !== id);
       return new Response(null, { status: 204 });
     }
 
@@ -368,6 +451,7 @@ export async function responderSimulado(request: Request, schemaPath: string): P
       };
       guardarProducto(producto);
       if (datos.ingredientes) ingredientesDeProducto.set(producto.id, datos.ingredientes.map(({ ingredienteId, tipo }) => ({ ingredienteId, tipo })));
+      if (datos.grupos) gruposDeProducto.set(producto.id, [...datos.grupos]);
       return json(conIngredientes(producto), anterior ? 200 : 201);
     }
 

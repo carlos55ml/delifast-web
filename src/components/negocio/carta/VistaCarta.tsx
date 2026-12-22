@@ -7,12 +7,13 @@ import { Interruptor } from "@/components/ui/Interruptor";
 import { ModalConfirmar } from "@/components/ui/ModalConfirmar";
 import { EstadoTabla } from "@/components/ui/Tarjeta";
 import { api, datos } from "@/lib/api/client";
-import type { CategoriaCarta, IngredienteNegocio, ProductoCarta } from "@/lib/api/tipos";
+import type { CategoriaCarta, GrupoOpcionesNegocio, IngredienteNegocio, ProductoCarta } from "@/lib/api/tipos";
 import { euros, plural } from "@/lib/formato";
 import { useConsulta } from "@/lib/useConsulta";
 import { CabeceraNegocio } from "../CabeceraNegocio";
 import { FormularioCategoria } from "./FormularioCategoria";
 import { FormularioProducto } from "./FormularioProducto";
+import { VistaGrupos } from "./VistaGrupos";
 import { VistaIngredientes } from "./VistaIngredientes";
 
 const tarjeta = "flex flex-col rounded-2xl bg-white px-4 py-4 shadow-tarjeta md:px-6 md:py-5";
@@ -23,8 +24,10 @@ export function VistaCarta() {
   const { datos: carta, error, recargar, fijar } = useConsulta(() => datos(api.GET("/negocio/carta")), []);
   // Catálogo de ingredientes (v0.19.0): lo usan N03c y el formulario de producto (N19).
   const ingredientes = useConsulta(() => datos(api.GET("/negocio/ingredientes")), []);
-  /** Id de la categoría elegida, o "ingredientes" para N03c. */
-  const [elegidaId, setElegidaId] = useState<number | "ingredientes">();
+  // Grupos de opciones (v0.20.0): N03d y el formulario de producto.
+  const grupos = useConsulta(() => datos(api.GET("/negocio/grupos-opciones")), []);
+  /** Id de la categoría elegida, "ingredientes" para N03c o "grupos" para N03d. */
+  const [elegidaId, setElegidaId] = useState<number | "ingredientes" | "grupos">();
   const [formCategoria, setFormCategoria] = useState<{ categoria?: CategoriaCarta }>();
   const [formProducto, setFormProducto] = useState<{ producto?: ProductoCarta }>();
   const [borrarCategoria, setBorrarCategoria] = useState<CategoriaCarta>();
@@ -32,7 +35,10 @@ export function VistaCarta() {
   const [errorDisponible, setErrorDisponible] = useState<string>();
 
   const verIngredientes = elegidaId === "ingredientes";
-  const elegida = verIngredientes ? undefined : carta?.find((c) => c.id === elegidaId) ?? carta?.[0];
+  const verGrupos = elegidaId === "grupos";
+  const elegida = verIngredientes || verGrupos ? undefined : carta?.find((c) => c.id === elegidaId) ?? carta?.[0];
+  const anadirIngrediente = (i: IngredienteNegocio) =>
+    ingredientes.fijar((lista = []) => [...lista, i].sort((a, b) => a.nombre.localeCompare(b.nombre, "es")));
   const totalProductos = carta?.reduce((s, c) => s + c.productos.length, 0) ?? 0;
   const subtitulo = carta && `${plural(carta.length, "categoría")} · ${plural(totalProductos, "producto")}`;
 
@@ -106,6 +112,18 @@ export function VistaCarta() {
                   Ingredientes y extras
                   <span className="texto-pequeno text-neutro-texto-secundario">{ingredientes.datos?.length ?? ""}</span>
                 </button>
+                {/* N03d: grupos de opciones ("elige la carne", "elige la salsa"…). */}
+                <button
+                  type="button"
+                  onClick={() => setElegidaId("grupos")}
+                  aria-current={verGrupos ? "true" : undefined}
+                  className={`mt-1.5 flex w-full cursor-pointer items-center justify-between rounded-[0.625rem] px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-marca-rojo ${
+                    verGrupos ? "bg-marca-rojo-claro texto-destacado text-marca-rojo" : "texto-normal hover:bg-neutro-fondo"
+                  }`}
+                >
+                  Grupos de opciones
+                  <span className="texto-pequeno text-neutro-texto-secundario">{grupos.datos?.length ?? ""}</span>
+                </button>
               </div>
             </section>
 
@@ -114,6 +132,17 @@ export function VistaCarta() {
                 <VistaIngredientes
                   ingredientes={ingredientes.datos}
                   onCambio={(lista) => ingredientes.fijar(() => lista)}
+                  onRecargarCarta={() => {
+                    recargar();
+                    grupos.recargar(); // las opciones salen del catálogo
+                  }}
+                />
+              ) : verGrupos ? (
+                <VistaGrupos
+                  grupos={grupos.datos}
+                  ingredientes={ingredientes.datos ?? []}
+                  onCambio={(lista) => grupos.fijar(() => lista)}
+                  onIngredienteCreado={anadirIngrediente}
                   onRecargarCarta={recargar}
                 />
               ) : (
@@ -244,8 +273,10 @@ export function VistaCarta() {
         categorias={carta ?? []}
         categoriaInicial={elegida?.id}
         ingredientes={ingredientes.datos ?? []}
-        onIngredienteCreado={(i: IngredienteNegocio) =>
-          ingredientes.fijar((lista = []) => [...lista, i].sort((a, b) => a.nombre.localeCompare(b.nombre, "es")))
+        onIngredienteCreado={anadirIngrediente}
+        grupos={grupos.datos ?? []}
+        onGrupoCreado={(g: GrupoOpcionesNegocio) =>
+          grupos.fijar((lista = []) => [...lista, g].sort((a, b) => a.nombre.localeCompare(b.nombre, "es")))
         }
         onCerrar={() => setFormProducto(undefined)}
         onGuardado={(p) => {
@@ -253,6 +284,7 @@ export function VistaCarta() {
           setElegidaId(p.categoriaId);
           setFormProducto(undefined);
           ingredientes.recargar(); // cambian los "usado en"
+          grupos.recargar(); // y los "se usa en"
         }}
       />
       <ModalConfirmar
