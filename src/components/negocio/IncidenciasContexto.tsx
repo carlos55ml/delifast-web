@@ -6,11 +6,12 @@ import { api, datos } from "@/lib/api/client";
 import type { IncidenciaNegocio } from "@/lib/api/tipos";
 import { sonarAvisoIncidencia } from "@/lib/avisoSonoro";
 import { TEXTO_TIPO_INCIDENCIA, refPedido } from "@/lib/formato";
+import { escucharIncidenciasNegocio } from "@/lib/tiempoReal";
 import { useConsulta } from "@/lib/useConsulta";
 import { useNegocio } from "./NegocioContexto";
 
-/** Cada cuánto se miran las incidencias nuevas (la tabla no está en Realtime). */
-const RECARGA_MS = 15_000;
+/** Respaldo por si Realtime se cae: llegan al momento por Realtime (escucharIncidenciasNegocio). */
+const RECARGA_MS = 60_000;
 const RUTA_INCIDENCIAS = "/negocio/incidencias";
 
 type Contexto = {
@@ -58,7 +59,12 @@ export function ProveedorIncidencias({ children }: { children: ReactNode }) {
   const { datos: incidencias, error, recargar, fijar } = useConsulta(() => datos(api.GET("/negocio/incidencias")), []);
   const [anuncio, setAnuncio] = useState("");
 
-  // Recarga periódica y al volver a la pestaña.
+  // Al momento por Realtime; de respaldo, recarga periódica y al volver a la pestaña.
+  useEffect(() => {
+    if (negocioId === undefined) return;
+    return escucharIncidenciasNegocio(negocioId, recargar);
+  }, [negocioId, recargar]);
+
   useEffect(() => {
     const intervalo = setInterval(recargar, RECARGA_MS);
     const alVolver = () => document.visibilityState === "visible" && recargar();

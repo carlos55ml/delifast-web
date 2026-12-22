@@ -42,6 +42,28 @@ export function escucharPedidosNegocio(
 }
 
 /**
+ * Escucha las incidencias del negocio (Realtime sobre `public.incidencias`, desde V9 del backend).
+ * La tabla no tiene negocio_id, así que no se filtra en el canal: RLS solo deja pasar las de los
+ * pedidos del negocio del token. En modo simulado no avisa (no hay otros usuarios).
+ */
+export function escucharIncidenciasNegocio(negocioId: number, alCambiar: () => void): () => void {
+  if (config.apiMock || !config.supabaseUrl) return () => {};
+  let cancelado = false;
+  let cancelar = () => {};
+  void suscribir(
+    `incidencias-negocio-${negocioId}`,
+    { event: "*", schema: "public", table: "incidencias" },
+    () => alCambiar(),
+    () => alCambiar(),
+    () => cancelado,
+  ).then((c) => (cancelado ? c() : (cancelar = c)));
+  return () => {
+    cancelado = true;
+    cancelar();
+  };
+}
+
+/**
  * Escucha los repartos de un repartidor (Realtime sobre `public.repartos`) para ver al momento
  * lo que le asigna el negocio (RF-20). En modo simulado no hay otros usuarios, así que no avisa.
  */
@@ -62,7 +84,10 @@ export function escucharRepartos(repartidorId: string, alCambiar: () => void): (
   };
 }
 
-type Filtro = { event: "*"; schema: string; table: string; filter: string };
+type Filtro = { event: "*"; schema: string; table: string; filter?: string };
+
+/** Cambios seguidos (p. ej. varios pedidos a la vez) se agrupan en un solo aviso para no recargar de más. */
+const AGRUPAR_MS = 300;
 type Cambio = { eventType: "INSERT" | "UPDATE" | "DELETE"; new: unknown; old: unknown };
 
 /**
@@ -86,9 +111,13 @@ async function suscribir(
   await supabase.realtime.setAuth();
   if (cancelado()) return () => {};
   let conectadoAntes = false;
+  let espera: ReturnType<typeof setTimeout> | undefined;
   const canal = supabase
     .channel(nombre)
-    .on("postgres_changes", filtro, (payload) => alCambiar(payload as Cambio))
+    .on("postgres_changes", filtro, (payload) => {
+      clearTimeout(espera);
+      espera = setTimeout(() => alCambiar(payload as Cambio), AGRUPAR_MS);
+    })
     .subscribe((estado, error) => {
       if (estado === "SUBSCRIBED") {
         if (conectadoAntes) alConectar();
@@ -97,5 +126,8 @@ async function suscribir(
         console.warn(`Realtime ${nombre}: ${estado}`, error);
       }
     });
-  return () => void supabase.removeChannel(canal);
+  return () => {
+    clearTimeout(espera);
+    void supabase.removeChannel(canal);
+  };
 }
