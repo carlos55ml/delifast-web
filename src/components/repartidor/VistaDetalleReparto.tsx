@@ -17,6 +17,7 @@ import { HojaConfirmarEntrega } from "./HojaConfirmarEntrega";
 import { HojaIncidencia } from "./HojaIncidencia";
 import { MapaReparto } from "./MapaReparto";
 import { usePerfilRepartidor } from "./PerfilContexto";
+import { Aviso } from "@/components/ui/Aviso";
 
 const tarjeta = "flex flex-col gap-2.5 rounded-2xl bg-white px-4 py-3.5 shadow-tarjeta";
 
@@ -73,7 +74,7 @@ export function VistaDetalleReparto() {
           </span>
           <p className="texto-destacado">{p.origen === "NEGOCIO" ? (p.metodoPago === "EFECTIVO" ? "Efectivo" : "Tarjeta") : `Pago ${pago}`} · {euros(p.total)}</p>
         </div>
-        {aviso && <p role="status" className="rounded-xl bg-estado-exito-fondo px-4 py-2.5 texto-pequeno text-estado-exito-texto">{aviso}</p>}
+        {aviso && <Aviso onCerrar={() => setAviso(undefined)}>{aviso}</Aviso>}
 
         <MapaReparto latitud={p.latitud} longitud={p.longitud} direccion={p.direccionEntrega} />
 

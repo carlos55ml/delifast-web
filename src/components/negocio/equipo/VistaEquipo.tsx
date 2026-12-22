@@ -11,6 +11,7 @@ import type { EmpleadoNegocio, RepartidorNegocio } from "@/lib/api/tipos";
 import { useConsulta } from "@/lib/useConsulta";
 import { CabeceraNegocio } from "../CabeceraNegocio";
 import { FormularioMiembro, type TipoMiembro } from "./FormularioMiembro";
+import { Aviso } from "@/components/ui/Aviso";
 
 const celda = "py-3 pr-4";
 const cabecera = "py-2 pr-4 text-left texto-etiqueta font-medium text-neutro-texto-secundario";
@@ -57,7 +58,7 @@ export function VistaEquipo() {
     <>
       <CabeceraNegocio titulo="Equipo" subtitulo="Solo el dueño puede crear cuentas de empleados y repartidores" />
       <main className="flex flex-col gap-6 px-4 py-5 md:px-8 md:py-7">
-        {errorActivo && <p role="alert" className="rounded-[0.625rem] bg-marca-rojo-claro px-4 py-2.5 texto-pequeno text-estado-error">{errorActivo}</p>}
+        {errorActivo && <Aviso tono="error" onCerrar={() => setErrorActivo(undefined)}>{errorActivo}</Aviso>}
 
         <Tarjeta titulo="Empleados" subtitulo="Tienen acceso a todo el panel" accion={botonAlta("empleado", "+ Añadir empleado")}>
           <Tabla columnas={["Nombre", "Email", "Rol", "Estado"]} anchos={["", "w-[17.5rem]", "w-[8.75rem]", "w-[8.75rem]"]} consulta={empleados}

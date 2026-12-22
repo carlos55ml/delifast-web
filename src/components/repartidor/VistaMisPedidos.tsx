@@ -12,6 +12,7 @@ import { CabeceraMovil } from "./CabeceraMovil";
 import { IndicadorDisponible } from "./IndicadorDisponible";
 import { usePerfilRepartidor } from "./PerfilContexto";
 import { TarjetaReparto } from "./TarjetaReparto";
+import { Aviso } from "@/components/ui/Aviso";
 
 const FILTROS = [
   { texto: "En reparto", estado: "EN_REPARTO", vacio: "No tienes pedidos por entregar. Cuando el negocio te asigne uno, aparecerá aquí." },
@@ -52,7 +53,7 @@ export function VistaMisPedidos() {
     <>
       <CabeceraMovil titulo="Mis pedidos" subtitulo={perfil && `Asignados por ${perfil.negocio.nombre}`} derecha={<IndicadorDisponible />} />
       <main className="flex flex-1 flex-col gap-3 p-4">
-        {aviso && <p role="status" className="rounded-xl bg-estado-exito-fondo px-4 py-2.5 texto-pequeno text-estado-exito-texto">{aviso}</p>}
+        {aviso && <Aviso onCerrar={() => setAviso(undefined)}>{aviso}</Aviso>}
         <div role="group" aria-label="Filtrar pedidos" className="flex gap-2 overflow-x-auto">
           {FILTROS.map((f, i) => (
             <Chip key={f.texto} texto={f.texto} seleccionado={filtro === i} onClick={() => setFiltro(i)} />

@@ -11,6 +11,7 @@ import { hora } from "@/lib/formato";
 import { EN_CURSO, TEXTO_TIPO_TICKET, TIPO_CORTO, imprimirPedidoEnNavegador, ultimosPorImpresora } from "@/lib/impresion";
 import { useConsulta } from "@/lib/useConsulta";
 import { useNegocio } from "../NegocioContexto";
+import { Aviso } from "@/components/ui/Aviso";
 
 export const RUTA_IMPRESORAS = "/negocio/configuracion/impresoras";
 
@@ -106,7 +107,7 @@ export function SeccionTickets({ pedido }: { pedido: PedidoNegocio }) {
       </div>
 
       {error && (
-        <p role="alert" className="rounded-[0.625rem] bg-marca-rojo-claro px-3 py-2 texto-pequeno text-estado-error">{error.texto}</p>
+        <Aviso tono="error" onCerrar={() => setError(undefined)}>{error.texto}</Aviso>
       )}
 
       <MenuReimprimir impresoras={impresoras} ocupado={enviando} onElegir={reimprimir} />

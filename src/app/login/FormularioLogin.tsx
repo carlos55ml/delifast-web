@@ -10,6 +10,7 @@ import { ZONA_POR_ROL, rolDesdeClaims, zonaDelRol } from "@/lib/auth/roles";
 import type { Rol } from "@/lib/api/tipos";
 import { config } from "@/lib/config";
 import { createClient } from "@/lib/supabase/client";
+import { Aviso } from "@/components/ui/Aviso";
 
 const MENSAJES: Record<string, string> = {
   "sin-acceso": "Tu cuenta no tiene acceso a la web.",
@@ -25,6 +26,7 @@ export function FormularioLogin() {
   const [error, setError] = useState<string | undefined>(MENSAJES[parametros.get("error") ?? ""]);
   const [enviando, setEnviando] = useState(false);
   const aviso = AVISOS[parametros.get("aviso") ?? ""];
+  const [avisoDescartado, setAvisoDescartado] = useState(false);
 
   async function entrar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -66,7 +68,7 @@ export function FormularioLogin() {
 
   return (
     <form onSubmit={entrar} className="flex flex-col gap-5">
-      {aviso && <p role="status" className="rounded-[0.625rem] bg-estado-exito-fondo px-3 py-2 texto-pequeno text-estado-exito-texto">{aviso}</p>}
+      {aviso && !avisoDescartado && <Aviso onCerrar={() => setAvisoDescartado(true)}>{aviso}</Aviso>}
       <CampoTexto etiqueta="Email" name="email" type="email" required autoComplete="email" placeholder="tu@email.com" />
       <div className="flex flex-col gap-2">
         <CampoTexto etiqueta="Contraseña" name="password" type="password" required autoComplete="current-password" placeholder="••••••••" />

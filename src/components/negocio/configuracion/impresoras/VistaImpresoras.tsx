@@ -16,6 +16,7 @@ import { CabeceraNegocio } from "../../CabeceraNegocio";
 import { PestanasConfiguracion } from "../PestanasConfiguracion";
 import { ModalImpresora } from "./ModalImpresora";
 import { ModalVincular } from "./ModalVincular";
+import { Aviso } from "@/components/ui/Aviso";
 
 const tarjeta = "flex flex-col rounded-2xl bg-white px-4 py-4 shadow-tarjeta md:px-6 md:py-5";
 /** Para ver al momento si el ordenador se conecta y las impresoras que detecta. */
@@ -90,9 +91,7 @@ export function VistaImpresoras() {
       <main className="flex flex-1 flex-col gap-5 px-4 py-5 md:px-8 md:py-7">
         <PestanasConfiguracion activa="impresoras" />
         {aviso && (
-          <p role={aviso.error ? "alert" : "status"} className={`rounded-[0.625rem] px-4 py-2.5 texto-pequeno ${aviso.error ? "bg-marca-rojo-claro text-estado-error" : "bg-estado-exito-fondo text-estado-exito-texto"}`}>
-            {aviso.texto}
-          </p>
+          <Aviso tono={aviso.error ? "error" : "exito"} onCerrar={() => setAviso(undefined)}>{aviso.texto}</Aviso>
         )}
         {!agentes ? (
           <div className={tarjeta}>

@@ -12,6 +12,7 @@ import { plural } from "@/lib/formato";
 import { useConsulta } from "@/lib/useConsulta";
 import { Cabecera } from "@/components/panel/Cabecera";
 import { FormularioNegocio } from "./FormularioNegocio";
+import { Aviso } from "@/components/ui/Aviso";
 
 const filtros = [
   { texto: "Todos", activo: undefined },
@@ -69,9 +70,7 @@ export function VistaNegocios() {
         </div>
 
         {aviso && (
-          <p role={aviso.error ? "alert" : "status"} className={`rounded-xl px-4 py-3 texto-pequeno ${aviso.error ? "bg-marca-rojo-claro text-estado-error" : "bg-estado-exito-fondo text-estado-exito-texto"}`}>
-            {aviso.texto}
-          </p>
+          <Aviso tono={aviso.error ? "error" : "exito"} onCerrar={() => setAviso(undefined)}>{aviso.texto}</Aviso>
         )}
 
         <Tarjeta
