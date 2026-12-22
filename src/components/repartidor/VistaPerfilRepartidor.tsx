@@ -34,7 +34,7 @@ export function VistaPerfilRepartidor() {
   return (
     <>
       <CabeceraMovil titulo="Perfil" subtitulo={perfil && `Repartidor de ${perfil.negocio.nombre}`} />
-      <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4">
+      <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4 *:shrink-0">
         {!perfil ? (
           <p className="texto-pequeno text-neutro-texto-secundario">Cargando…</p>
         ) : (

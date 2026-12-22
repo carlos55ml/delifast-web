@@ -66,7 +66,7 @@ export function VistaDetalleReparto() {
   return (
     <>
       <CabeceraMovil titulo={`Pedido ${refPedido(p)}`} subtitulo={`Asignado a las ${hora(r.fechaAsignacion)} · ${p.cliente.nombre}`} izquierda={atras} />
-      <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-4">
+      <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-4 *:shrink-0">
         <div className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-2">
             <EtiquetaEstado estado={r.estado} />
