@@ -13,7 +13,7 @@ const pestanas: { href: string; texto: string; icono: NombreIcono }[] = [
 export function BarraInferior() {
   const ruta = usePathname();
   return (
-    <nav aria-label="Secciones" className="flex h-[4.5rem] shrink-0 items-start justify-around border-t border-neutro-borde bg-white pt-2.5 pb-3.5">
+    <nav aria-label="Secciones" className="flex min-h-[4.5rem] shrink-0 items-start justify-around border-t border-neutro-borde bg-white pt-2.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
       {pestanas.map(({ href, texto, icono }) => {
         const activa = ruta === href;
         return (

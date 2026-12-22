@@ -58,13 +58,26 @@
 }
 
 /*
- * La página no hace scroll ni rebota: cada zona fija su alto a la pantalla (h-dvh) y desplaza solo
- * su contenido, así la cabecera y la barra inferior no se mueven al arrastrar en el móvil. Con el
- * documento quieto, iOS tampoco pinta su difuminado de borde de scroll bajo la barra de estado.
+ * La página no hace scroll ni rebota: el body ocupa la pantalla (h-dvh) y cada zona desplaza solo
+ * su contenido, así la cabecera y la barra inferior no se mueven al arrastrar en el móvil.
+ *
+ * Franja de la barra de estado: como app de la pantalla de inicio, iOS 26 difumina la parte de
+ * arriba de la web (la barra de estado y algo más hacia abajo). El body deja ese hueco vacío con su
+ * color de fondo, así el difuminado cae sobre un color liso y no se nota. Es 0 donde no hay barra
+ * de estado encima (escritorio, Safari con su barra).
  */
+:root {
+  --franja-estado: calc(env(safe-area-inset-top) * 1.4);
+}
+
 html,
 body {
   overscroll-behavior: none;
+}
+
+/* En las pantallas de acceso la franja sigue el degradado de marca de la parte de arriba. */
+body:has([data-franja="marca"]) {
+  background-image: linear-gradient(to right, var(--color-marca-rojo), var(--color-marca-naranja));
 }
 
 body {

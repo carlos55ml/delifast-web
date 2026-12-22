@@ -116,7 +116,7 @@ export function VistaDetalleReparto() {
         </section>
       </main>
 
-      <div className="flex shrink-0 flex-col gap-2 border-t border-neutro-borde bg-white px-4 pt-3 pb-6">
+      <div className="flex shrink-0 flex-col gap-2 border-t border-neutro-borde bg-white px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         {!entregado && <Boton tamano="grande" onClick={() => setHoja("entrega")}>Confirmar entrega</Boton>}
         <Boton tipo="fantasma" className="w-full" onClick={() => setHoja("incidencia")}>Comunicar incidencia</Boton>
       </div>

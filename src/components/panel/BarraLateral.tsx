@@ -74,7 +74,7 @@ export function BarraLateral({ etiqueta, secciones, descripcionUsuario }: {
     <nav
       aria-label={etiqueta}
       id="menu-lateral"
-      className={`fixed inset-y-0 left-0 z-50 flex h-dvh shrink-0 flex-col gap-1 overflow-hidden border-r border-neutro-borde bg-white px-4 pt-6 pb-5 shadow-tarjeta transition-[width,translate] duration-200 md:sticky md:top-0 md:z-auto md:translate-x-0 md:shadow-none ${
+      className={`fixed inset-y-0 left-0 z-50 flex h-dvh shrink-0 flex-col gap-1 overflow-hidden border-r border-neutro-borde bg-white px-4 pt-[max(1.5rem,var(--franja-estado))] pb-5 shadow-tarjeta transition-[width,translate] duration-200 md:sticky md:top-0 md:z-auto md:translate-x-0 md:shadow-none ${
         abiertaMovil ? "translate-x-0" : "-translate-x-full max-md:invisible"
       } ${plegada ? "w-[4.75rem]" : "w-[16.5rem] max-md:max-w-[85vw]"}`}
     >

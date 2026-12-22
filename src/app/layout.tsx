@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Poppins } from "next/font/google";
 import "./globals.css";
 
@@ -15,10 +15,13 @@ export const metadata: Metadata = {
   description: "Panel de DeliFast para negocios, repartidores y administración",
 };
 
+/* cover: la web llega bajo la barra de estado y env(safe-area-inset-*) da sus medidas reales. */
+export const viewport: Viewport = { viewportFit: "cover" };
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="es" className={`${inter.variable} ${poppins.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col font-sans">{children}</body>
+      <body className="flex h-dvh flex-col overflow-hidden pt-(--franja-estado) font-sans">{children}</body>
     </html>
   );
 }
