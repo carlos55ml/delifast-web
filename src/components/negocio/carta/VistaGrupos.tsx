@@ -41,13 +41,10 @@ export function VistaGrupos({ grupos, ingredientes, onCambio, onIngredienteCread
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-1">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
         <h2 id="titulo-productos" className="texto-subtitulo">Grupos de opciones</h2>
         <Boton onClick={() => setForm({})}>+ Nuevo grupo</Boton>
       </div>
-      <p className="pb-4 texto-pequeno text-neutro-texto-secundario">
-        Listas de las que el cliente elige: la carne del bocadillo, la salsa de la hamburguesa, el ingrediente de la pizza…
-      </p>
       {!grupos && <p className="texto-pequeno text-neutro-texto-secundario">Cargando…</p>}
 
       {/* Móvil: una ficha por grupo. */}
@@ -82,7 +79,7 @@ export function VistaGrupos({ grupos, ingredientes, onCambio, onIngredienteCread
                 <td className="py-3 pr-4">
                   <div className="flex flex-col gap-0.5">
                     <span className="texto-destacado">{g.nombre}</span>
-                    <span className="texto-pequeno text-neutro-texto-secundario">{textoOpciones(g)}</span>
+                    <span className="block max-w-[23rem] truncate texto-pequeno text-neutro-texto-secundario" title={textoOpciones(g)}>{textoOpciones(g)}</span>
                   </div>
                 </td>
                 <td className="py-3 pr-4 texto-destacado">{textoRegla(g, { conObligatorio: false })}</td>
@@ -156,7 +153,7 @@ export function FormularioGrupo({ abierto, grupo, ingredientes, onIngredienteCre
   onGuardado: (g: GrupoOpcionesNegocio) => void;
 }) {
   return (
-    <Modal titulo={grupo ? "Editar grupo de opciones" : "Nuevo grupo de opciones"} subtitulo="Un grupo se puede usar en varios productos." abierto={abierto} onCerrar={onCerrar}>
+    <Modal titulo={grupo ? "Editar grupo de opciones" : "Nuevo grupo de opciones"} subtitulo="Carta · un grupo se puede usar en varios productos" abierto={abierto} onCerrar={onCerrar}>
       {abierto && (
         <ContenidoGrupo key={grupo?.id ?? "nuevo"} grupo={grupo} ingredientes={ingredientes} onIngredienteCreado={onIngredienteCreado} onCerrar={onCerrar} onGuardado={onGuardado} />
       )}
@@ -227,87 +224,82 @@ function ContenidoGrupo({ grupo, ingredientes, onIngredienteCreado, onCerrar, on
     }
   }
 
-  const radio = "size-4 accent-marca-rojo";
+  const varias = modo === "varias";
+  const valorVarias = (campo: "minimo" | "maximo" | "gratis", defecto: number) =>
+    grupo && modoInicial(grupo) === "varias" ? grupo[campo] : defecto;
   return (
     <>
       <form onSubmit={enviar} noValidate className="flex flex-col gap-4">
         <CampoTexto etiqueta="Nombre (lo ve el cliente)" name="nombre" defaultValue={grupo?.nombre} placeholder="Carne" maxLength={60} error={errores.nombre} autoFocus />
+        <div className="h-px w-full bg-neutro-borde" />
 
         <fieldset className="flex flex-col gap-2">
-          <legend className="texto-etiqueta text-neutro-texto-secundario">Opciones</legend>
+          <legend className="texto-subtitulo">Opciones</legend>
           <p className="texto-pequeno text-neutro-texto-secundario">
             Salen de tu catálogo de ingredientes. El suplemento es opcional y se suma al precio del producto.
           </p>
-          {opciones.length > 0 && (
-            <ul className="flex flex-col gap-2">
-              {opciones.map((o, indice) => (
-                <li key={o.ingredienteId} className="flex items-center gap-3">
-                  <span className="flex-1 texto-normal">{nombreDe(o.ingredienteId)}</span>
-                  <label className="flex items-center gap-1 texto-pequeno text-neutro-texto-secundario">
-                    + €
-                    <input
-                      value={o.suplemento}
-                      onChange={(e) => setOpciones((l) => l.map((x, i) => (i === indice ? { ...x, suplemento: e.target.value } : x)))}
-                      inputMode="decimal"
-                      placeholder="0,00"
-                      aria-label={`Suplemento de ${nombreDe(o.ingredienteId)}`}
-                      className="h-9 w-20 rounded-lg border border-neutro-borde bg-white px-2 texto-normal focus:border-2 focus:border-marca-rojo focus:px-[0.4375rem] focus:outline-none"
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    aria-label={`Quitar ${nombreDe(o.ingredienteId)}`}
-                    onClick={() => setOpciones((l) => l.filter((_, i) => i !== indice))}
-                    className="flex size-8 cursor-pointer items-center justify-center rounded-full hover:bg-neutro-fondo focus-visible:outline-2 focus-visible:outline-marca-rojo"
-                  >
-                    ×
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <BuscadorIngrediente
-            catalogo={ingredientes.filter((i) => !opciones.some((o) => o.ingredienteId === i.id))}
-            existe={(nombre) => ingredientes.some((i) => i.nombre.toLowerCase() === nombre)}
-            onElegir={(i) => setOpciones((l) => [...l, { ingredienteId: i.id, suplemento: "" }])}
-            onCrear={setCrear}
-          />
+          {/* Chips de N20: nombre, suplemento editable ("+1,00 €") y ×; al final, «+ Añadir opción». */}
+          <ul className="flex flex-wrap items-center gap-2">
+            {opciones.map((o, indice) => (
+              <li key={o.ingredienteId} className="flex items-center gap-1.5 rounded-full border border-neutro-borde bg-neutro-fondo py-1 pr-1 pl-3 texto-pequeno">
+                {nombreDe(o.ingredienteId)}
+                <label className="flex items-center text-neutro-texto-secundario">
+                  +
+                  <input
+                    value={o.suplemento}
+                    onChange={(e) => setOpciones((l) => l.map((x, i) => (i === indice ? { ...x, suplemento: e.target.value } : x)))}
+                    inputMode="decimal"
+                    placeholder="0,00"
+                    aria-label={`Suplemento de ${nombreDe(o.ingredienteId)} en euros`}
+                    className="w-11 rounded bg-transparent px-0.5 text-right texto-pequeno placeholder:text-neutro-texto-secundario/60 focus:bg-white focus:outline-1 focus:outline-marca-rojo"
+                  />
+                  €
+                </label>
+                <button
+                  type="button"
+                  aria-label={`Quitar ${nombreDe(o.ingredienteId)}`}
+                  onClick={() => setOpciones((l) => l.filter((_, i) => i !== indice))}
+                  className="flex size-6 cursor-pointer items-center justify-center rounded-full hover:bg-white focus-visible:outline-2 focus-visible:outline-marca-rojo"
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+            <li>
+              <BuscadorIngrediente
+                catalogo={ingredientes.filter((i) => !opciones.some((o) => o.ingredienteId === i.id))}
+                existe={(nombre) => ingredientes.some((i) => i.nombre.toLowerCase() === nombre)}
+                onElegir={(i) => setOpciones((l) => [...l, { ingredienteId: i.id, suplemento: "" }])}
+                onCrear={setCrear}
+              />
+            </li>
+          </ul>
           {errores.opciones && <p role="alert" className="texto-pequeno text-estado-error">{errores.opciones}</p>}
         </fieldset>
 
-        <fieldset className="flex flex-col gap-2">
-          <legend className="texto-etiqueta text-neutro-texto-secundario">Cómo se elige</legend>
-          <label className="flex cursor-pointer items-center gap-2 texto-normal">
-            <input type="radio" name="modo" checked={modo === "uno"} onChange={() => setModo("uno")} className={radio} />
-            <span className="flex-1">Elige 1 · obligatorio</span>
-            <span className="texto-pequeno text-neutro-texto-secundario">Lo normal</span>
-          </label>
-          <label className="flex cursor-pointer items-center gap-2 texto-normal">
-            <input type="radio" name="modo" checked={modo === "uno-opcional"} onChange={() => setModo("uno-opcional")} className={radio} />
-            Elige 1 · opcional (puede no elegir)
-          </label>
-          <label className="flex cursor-pointer items-center gap-2 texto-normal">
-            <input type="radio" name="modo" checked={modo === "varias"} onChange={() => setModo("varias")} className={radio} />
-            Elige varias
-          </label>
-          {modo === "varias" && (
-            <>
-              <div className="flex gap-3 pl-6">
-                <CampoTexto etiqueta="Mínimo" name="minimo" inputMode="numeric" defaultValue={grupo && modoInicial(grupo) === "varias" ? grupo.minimo : 0} error={errores.minimo} />
-                <CampoTexto etiqueta="Máximo" name="maximo" inputMode="numeric" defaultValue={grupo && modoInicial(grupo) === "varias" ? grupo.maximo : Math.min(3, Math.max(2, opciones.length))} error={errores.maximo} />
-                <CampoTexto etiqueta="Gratis" name="gratis" inputMode="numeric" defaultValue={grupo && modoInicial(grupo) === "varias" ? grupo.gratis : 0} error={errores.gratis} />
-              </div>
-              <p className="pl-6 texto-pequeno text-neutro-texto-secundario">
-                «Gratis»: cuántas de las elegidas no pagan su suplemento (las más caras).
-              </p>
-            </>
-          )}
+        <fieldset className="flex flex-col gap-1">
+          <legend className="texto-subtitulo">Cómo se elige</legend>
+          <p className="pb-1 texto-pequeno text-neutro-texto-secundario">
+            Lo normal es «Elige 1». Las otras dos son para salsas o ingredientes de los que se pueden coger varios.
+          </p>
+          <OpcionModo texto="Elige 1 · obligatorio" activo={modo === "uno"} onElegir={() => setModo("uno")} derecha="Predeterminado" />
+          <OpcionModo texto="Elige 1 · opcional (puede no elegir)" activo={modo === "uno-opcional"} onElegir={() => setModo("uno-opcional")} />
+          <OpcionModo texto="Elige varias" activo={varias} onElegir={() => setModo("varias")} />
+          {/* Siempre visibles, como en Figma; solo se pueden tocar con «Elige varias». */}
+          <div className="flex gap-3 pl-[2.125rem] sm:max-w-[26rem]">
+            <CampoTexto etiqueta="Mínimo" name="minimo" inputMode="numeric" disabled={!varias} defaultValue={valorVarias("minimo", 0)} error={errores.minimo} />
+            <CampoTexto etiqueta="Máximo" name="maximo" inputMode="numeric" disabled={!varias} defaultValue={valorVarias("maximo", 3)} error={errores.maximo} />
+            <CampoTexto etiqueta="Gratis" name="gratis" inputMode="numeric" disabled={!varias} defaultValue={valorVarias("gratis", 1)} error={errores.gratis} />
+          </div>
+          <p className="pt-1 texto-pequeno text-neutro-texto-secundario">
+            Con «Gratis 1», la más cara de las que elija no suma su precio y las demás sí.
+          </p>
         </fieldset>
 
         {errorGeneral && <p role="alert" className="texto-pequeno text-estado-error">{errorGeneral}</p>}
         <div className="flex justify-end gap-3">
-          <Boton tipo="fantasma" onClick={onCerrar}>Cancelar</Boton>
-          <Boton type="submit" disabled={enviando}>{enviando ? "Guardando…" : grupo ? "Guardar cambios" : "Crear grupo"}</Boton>
+          <Boton tipo="secundario" className="w-40" onClick={onCerrar}>Cancelar</Boton>
+          <Boton type="submit" className="w-[12.5rem]" disabled={enviando}>{enviando ? "Guardando…" : grupo ? "Guardar cambios" : "Crear grupo"}</Boton>
         </div>
       </form>
       {/* Fuera del <form>: el alta de un ingrediente tiene su propio formulario. */}
@@ -325,6 +317,17 @@ function ContenidoGrupo({ grupo, ingredientes, onIngredienteCreado, onCerrar, on
   );
 }
 
+/** Fila con círculo de «Cómo se elige» (componente «Opción única» de Figma). */
+function OpcionModo({ texto, activo, onElegir, derecha }: { texto: string; activo: boolean; onElegir: () => void; derecha?: string }) {
+  return (
+    <label className="flex min-h-12 cursor-pointer items-center gap-3 texto-normal">
+      <input type="radio" name="modo" checked={activo} onChange={onElegir} className="size-5 accent-marca-rojo" />
+      <span className="flex-1">{texto}</span>
+      {derecha && <span className="texto-destacado">{derecha}</span>}
+    </label>
+  );
+}
+
 /** "Buscar o crear ingrediente…" para añadir opciones al grupo. */
 function BuscadorIngrediente({ catalogo, existe, onElegir, onCrear }: {
   catalogo: IngredienteNegocio[];
@@ -335,6 +338,7 @@ function BuscadorIngrediente({ catalogo, existe, onElegir, onCrear }: {
   const id = useId();
   const [texto, setTexto] = useState("");
   const [abierto, setAbierto] = useState(false);
+  const [buscando, setBuscando] = useState(false);
   const buscado = texto.trim().toLowerCase();
   const encontrados = catalogo.filter((i) => i.nombre.toLowerCase().includes(buscado));
   const elegir = (i: IngredienteNegocio) => {
@@ -342,27 +346,48 @@ function BuscadorIngrediente({ catalogo, existe, onElegir, onCrear }: {
     setTexto("");
   };
 
+  if (!buscando) {
+    return (
+      <button
+        type="button"
+        onClick={() => { setBuscando(true); setAbierto(true); }}
+        className="cursor-pointer rounded-full border border-dashed border-marca-rojo px-3 py-1 texto-pequeno text-marca-rojo hover:bg-marca-rojo-claro focus-visible:outline-2 focus-visible:outline-marca-rojo"
+      >
+        + Añadir opción
+      </button>
+    );
+  }
+
   return (
-    <div className="relative" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setAbierto(false); }}>
+    <div
+      className="relative w-64"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) {
+          setAbierto(false);
+          if (!texto) setBuscando(false);
+        }
+      }}
+    >
       <input
+        autoFocus
         type="text"
         value={texto}
         onChange={(e) => { setTexto(e.target.value); setAbierto(true); }}
         onFocus={() => setAbierto(true)}
         onKeyDown={(e) => {
-          if (e.key === "Escape" && abierto) { e.stopPropagation(); e.preventDefault(); setAbierto(false); }
+          if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); setAbierto(false); setBuscando(false); setTexto(""); }
           if (e.key === "Enter") {
             e.preventDefault();
             const exacto = encontrados.find((i) => i.nombre.toLowerCase() === buscado);
             if (exacto) elegir(exacto);
           }
         }}
-        placeholder="+ Añadir opción: buscar o crear ingrediente…"
+        placeholder="Buscar o crear ingrediente…"
         aria-label="Añadir opción"
         aria-controls={`${id}-lista`}
         aria-expanded={abierto}
         maxLength={60}
-        className="h-11 w-full rounded-[0.625rem] border border-neutro-borde bg-white px-4 texto-normal focus:border-2 focus:border-marca-rojo focus:px-[0.9375rem] focus:outline-none"
+        className="h-9 w-full rounded-full border border-neutro-borde bg-white px-4 texto-normal focus:border-2 focus:border-marca-rojo focus:px-[0.9375rem] focus:outline-none"
       />
       {abierto && (encontrados.length > 0 || (buscado && !existe(buscado))) && (
         <ul id={`${id}-lista`} className="absolute top-full right-0 left-0 z-10 mt-1 max-h-56 overflow-y-auto rounded-[0.625rem] border border-neutro-borde bg-white py-1 shadow-tarjeta">
@@ -377,7 +402,7 @@ function BuscadorIngrediente({ catalogo, existe, onElegir, onCrear }: {
             <li className="border-t border-neutro-borde">
               <button
                 type="button"
-                onClick={() => { onCrear(texto.trim()); setTexto(""); setAbierto(false); }}
+                onClick={() => { onCrear(texto.trim()); setTexto(""); setAbierto(false); setBuscando(false); }}
                 className="w-full cursor-pointer px-4 py-2 text-left texto-destacado text-marca-rojo hover:bg-neutro-fondo focus-visible:bg-neutro-fondo focus-visible:outline-none"
               >
                 + Crear «{texto.trim()}»

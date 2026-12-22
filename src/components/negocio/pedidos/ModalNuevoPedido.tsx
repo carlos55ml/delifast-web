@@ -373,22 +373,25 @@ function PanelPersonalizar({ producto: p, inicial, onAceptar, onCancelar }: {
 
   return (
     <section aria-labelledby="personalizar-titulo" className="flex flex-col gap-3 rounded-2xl border-2 border-marca-rojo bg-white p-4">
-      <h4 id="personalizar-titulo" className="texto-destacado">Personalizar {p.nombre}</h4>
+      <div className="flex items-baseline justify-between gap-3">
+        <h4 id="personalizar-titulo" className="texto-subtitulo">{p.nombre}</h4>
+        <span className="texto-destacado">{euros(p.precio)}</span>
+      </div>
       {(p.grupos ?? []).map((g) => {
         const uno = g.maximo === 1;
         const elegidas = elecciones[g.id] ?? [];
         return (
           <fieldset key={g.id} className="flex flex-col gap-1">
-            <legend className="pb-1 texto-etiqueta">
+            <legend className="pb-1 texto-pequeno text-neutro-texto-secundario">
               <span className="uppercase">{g.nombre}</span>{" "}
-              <span className={g.minimo > 0 ? "text-marca-rojo" : "text-neutro-texto-secundario"}>· {textoRegla(g).toLowerCase()}</span>
+              <span className={g.minimo > 0 ? "text-marca-rojo" : ""}>· {textoRegla(g).toLowerCase()}</span>
             </legend>
             {g.opciones.map((o) => {
               const marcada = elegidas.includes(o.ingredienteId);
               const lleno = !uno && !marcada && elegidas.length >= g.maximo;
               const bloqueada = !o.disponible || lleno;
               return (
-                <label key={o.ingredienteId} className={`flex items-center gap-2 py-1 texto-normal ${bloqueada ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}>
+                <label key={o.ingredienteId} className={`flex min-h-12 items-center gap-3 texto-normal ${bloqueada ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}>
                   <input
                     type={uno ? "radio" : "checkbox"}
                     name={`grupo-${g.id}`}
@@ -399,10 +402,12 @@ function PanelPersonalizar({ producto: p, inicial, onAceptar, onCancelar }: {
                       // Un círculo de un grupo opcional se puede desmarcar volviendo a pulsarlo.
                       if (uno && marcada && g.minimo === 0) setElecciones((e) => ({ ...e, [g.id]: [] }));
                     }}
-                    className="size-4 accent-marca-rojo"
+                    className="size-5 accent-marca-rojo"
                   />
                   <span className="flex-1">{o.nombre}</span>
-                  <span className="texto-pequeno text-neutro-texto-secundario">{!o.disponible ? "Agotado" : o.suplemento > 0 ? `+${euros(o.suplemento)}` : ""}</span>
+                  {!o.disponible
+                    ? <span className="texto-pequeno text-neutro-texto-secundario">Agotado</span>
+                    : o.suplemento > 0 && <span className="texto-destacado">+{euros(o.suplemento)}</span>}
                 </label>
               );
             })}
@@ -411,12 +416,12 @@ function PanelPersonalizar({ producto: p, inicial, onAceptar, onCancelar }: {
       })}
       {base(p).length > 0 && (
         <fieldset className="flex flex-col gap-1">
-          <legend className="pb-1 texto-etiqueta text-neutro-texto-secundario">Ingredientes (desmarca para quitar)</legend>
+          <legend className="pb-1 texto-pequeno text-neutro-texto-secundario">INGREDIENTES · desmarca lo que no quieras</legend>
           {base(p).map((i) => {
             const quitado = sin.includes(i.ingredienteId);
             return (
-              <label key={i.ingredienteId} className="flex cursor-pointer items-center gap-2 py-1 texto-normal">
-                <input type="checkbox" checked={!quitado} onChange={() => setSin((l) => alternar(l, i.ingredienteId))} className="size-4 accent-marca-rojo" />
+              <label key={i.ingredienteId} className="flex min-h-12 cursor-pointer items-center gap-3 texto-normal">
+                <input type="checkbox" checked={!quitado} onChange={() => setSin((l) => alternar(l, i.ingredienteId))} className="size-5 accent-marca-rojo" />
                 <span className={quitado ? "text-neutro-texto-secundario line-through" : ""}>{i.nombre}</span>
               </label>
             );
@@ -425,18 +430,20 @@ function PanelPersonalizar({ producto: p, inicial, onAceptar, onCancelar }: {
       )}
       {extras(p).length > 0 && (
         <fieldset className="flex flex-col gap-1">
-          <legend className="pb-1 texto-etiqueta text-neutro-texto-secundario">Extras</legend>
+          <legend className="pb-1 texto-pequeno text-neutro-texto-secundario">EXTRAS</legend>
           {extras(p).map((i) => (
-            <label key={i.ingredienteId} className={`flex items-center gap-2 py-1 texto-normal ${i.disponible ? "cursor-pointer" : "cursor-not-allowed opacity-50"}`}>
+            <label key={i.ingredienteId} className={`flex min-h-12 items-center gap-3 texto-normal ${i.disponible ? "cursor-pointer" : "cursor-not-allowed opacity-50"}`}>
               <input
                 type="checkbox"
                 disabled={!i.disponible}
                 checked={conExtras.includes(i.ingredienteId)}
                 onChange={() => setConExtras((l) => alternar(l, i.ingredienteId))}
-                className="size-4 accent-marca-rojo"
+                className="size-5 accent-marca-rojo"
               />
               <span className="flex-1">{i.nombre}</span>
-              <span className="texto-pequeno text-neutro-texto-secundario">{i.disponible ? `+${euros(i.precioExtra ?? 0)}` : "Agotado"}</span>
+              {i.disponible
+                ? <span className="texto-destacado">+{euros(i.precioExtra ?? 0)}</span>
+                : <span className="texto-pequeno text-neutro-texto-secundario">Agotado</span>}
             </label>
           ))}
         </fieldset>
@@ -447,6 +454,7 @@ function PanelPersonalizar({ producto: p, inicial, onAceptar, onCancelar }: {
           <Boton tipo="fantasma" onClick={onCancelar}>Cancelar</Boton>
           <Boton
             disabled={!!falta}
+            title={falta ? `Elige ${falta.nombre.toLowerCase()} para añadirlo` : undefined}
             onClick={() =>
               onAceptar({
                 productoId: p.id,
@@ -458,7 +466,7 @@ function PanelPersonalizar({ producto: p, inicial, onAceptar, onCancelar }: {
               })
             }
           >
-            {falta ? `Elige ${falta.nombre.toLowerCase()}` : `${inicial ? "Guardar" : "Añadir"} · ${euros(importe)}`}
+            {inicial ? "Guardar" : "Añadir"} · {euros(importe)}
           </Boton>
         </div>
       </div>

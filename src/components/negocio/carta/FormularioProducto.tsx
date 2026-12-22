@@ -152,6 +152,15 @@ function Contenido({ producto, categorias, categoriaInicial, ingredientes, onIng
         onCambio={setElegidos}
         onCrear={(nombre) => setCrear({ nombre, tipo: "BASE" })}
       />
+      <SelectorGrupos
+        elegidos={gruposElegidos}
+        grupos={grupos}
+        anteriores={producto?.grupos ?? []}
+        onCambio={setGruposElegidos}
+        onCrear={() => setCrearGrupo(true)}
+      />
+      {errores.grupos && <p role="alert" className="texto-pequeno text-estado-error">{errores.grupos}</p>}
+
       <SelectorIngredientes
         titulo="Extras"
         ayuda="Se añaden pagando su precio. Solo los ingredientes con precio pueden ser extra."
@@ -162,15 +171,6 @@ function Contenido({ producto, categorias, categoriaInicial, ingredientes, onIng
         onCrear={(nombre) => setCrear({ nombre, tipo: "EXTRA" })}
       />
       {errores.ingredientes && <p role="alert" className="texto-pequeno text-estado-error">{errores.ingredientes}</p>}
-
-      <SelectorGrupos
-        elegidos={gruposElegidos}
-        grupos={grupos}
-        anteriores={producto?.grupos ?? []}
-        onCambio={setGruposElegidos}
-        onCrear={() => setCrearGrupo(true)}
-      />
-      {errores.grupos && <p role="alert" className="texto-pequeno text-estado-error">{errores.grupos}</p>}
 
       {errorGeneral && <p role="alert" className="texto-pequeno text-estado-error">{errorGeneral}</p>}
 
@@ -236,7 +236,7 @@ function SelectorIngredientes({ titulo, ayuda, tipo, elegidos, catalogo, onCambi
 
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="texto-etiqueta text-neutro-texto-secundario">{titulo}</legend>
+      <legend className="texto-subtitulo">{titulo}</legend>
       <p className="texto-pequeno text-neutro-texto-secundario">{ayuda}</p>
       {deEsteTipo.length > 0 && (
         <ul className="flex flex-wrap gap-2">
@@ -322,7 +322,7 @@ function SelectorIngredientes({ titulo, ayuda, tipo, elegidos, catalogo, onCambi
                     setTexto("");
                     setAbierto(false);
                   }}
-                  className="w-full cursor-pointer px-4 py-2 text-left texto-destacado text-marca-rojo hover:bg-neutro-fondo focus-visible:bg-neutro-fondo focus-visible:outline-none"
+                  className="w-full cursor-pointer px-3.5 py-2.5 text-left texto-pequeno text-marca-rojo hover:bg-neutro-fondo focus-visible:bg-neutro-fondo focus-visible:outline-none"
                 >
                   + Crear «{texto.trim()}»
                 </button>
@@ -354,19 +354,19 @@ function SelectorGrupos({ elegidos, grupos, anteriores, onCambio, onCrear }: {
 
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="texto-etiqueta text-neutro-texto-secundario">Grupos de opciones</legend>
+      <legend className="texto-subtitulo">Grupos de opciones</legend>
       <p className="texto-pequeno text-neutro-texto-secundario">
-        El cliente elige de una lista: la carne del bocadillo, la salsa de la hamburguesa… Se muestran en este orden.
+        El cliente tiene que elegir dentro de cada grupo. Se crean en Carta › Grupos de opciones y se reutilizan.
       </p>
-      {elegidos.length > 0 && (
-        <ul className="flex flex-wrap gap-2">
+      <div className="relative" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setAbierto(false); }}>
+        <ul className="flex flex-wrap items-center gap-2">
           {elegidos.map((gid) => {
             const g = porId.get(gid);
             const nombre = g?.nombre ?? "Grupo";
             return (
               <li key={gid} className="flex items-center gap-1 rounded-full border border-neutro-borde bg-neutro-fondo py-1 pr-1 pl-3 texto-pequeno">
                 {nombre}
-                {g && <span className="text-neutro-texto-secundario">· {textoRegla(g)}</span>}
+                {g && <span className="text-neutro-texto-secundario">{textoRegla(g)}</span>}
                 <button
                   type="button"
                   aria-label={`Quitar ${nombre}`}
@@ -378,35 +378,35 @@ function SelectorGrupos({ elegidos, grupos, anteriores, onCambio, onCrear }: {
               </li>
             );
           })}
+          <li>
+            <button
+              type="button"
+              onClick={() => setAbierto((a) => !a)}
+              aria-expanded={abierto}
+              aria-controls={`${id}-lista`}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && abierto) { e.stopPropagation(); e.preventDefault(); setAbierto(false); }
+              }}
+              className="cursor-pointer rounded-full border border-dashed border-marca-rojo px-3 py-1 texto-pequeno text-marca-rojo hover:bg-marca-rojo-claro focus-visible:outline-2 focus-visible:outline-marca-rojo"
+            >
+              + Añadir grupo
+            </button>
+          </li>
         </ul>
-      )}
-      <div className="relative" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setAbierto(false); }}>
-        <Boton
-          tipo="fantasma"
-          onClick={() => setAbierto((a) => !a)}
-          aria-expanded={abierto}
-          aria-controls={`${id}-lista`}
-          onKeyDown={(e) => {
-            if (e.key === "Escape" && abierto) { e.stopPropagation(); e.preventDefault(); setAbierto(false); }
-          }}
-        >
-          + Añadir grupo
-        </Boton>
         {abierto && (
-          <ul id={`${id}-lista`} className="absolute top-full left-0 z-10 mt-1 max-h-56 w-full max-w-[24rem] overflow-y-auto rounded-[0.625rem] border border-neutro-borde bg-white py-1 shadow-tarjeta">
+          <ul id={`${id}-lista`} className="absolute top-full left-0 z-10 mt-1 max-h-56 w-full max-w-[20rem] overflow-y-auto rounded-[0.625rem] border border-neutro-borde bg-white py-1 shadow-tarjeta">
             {libres.map((g) => (
               <li key={g.id}>
                 <button
                   type="button"
                   onClick={() => { onCambio([...elegidos, g.id]); setAbierto(false); }}
-                  className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left texto-normal hover:bg-neutro-fondo focus-visible:bg-neutro-fondo focus-visible:outline-none"
+                  className="w-full cursor-pointer px-3.5 py-2.5 text-left texto-pequeno hover:bg-neutro-fondo focus-visible:bg-neutro-fondo focus-visible:outline-none"
                 >
-                  {g.nombre}
-                  <span className="texto-pequeno text-neutro-texto-secundario">{textoRegla(g)}</span>
+                  {g.nombre} · {textoRegla(g, { conObligatorio: false }).replace(" · ", ", ")}
                 </button>
               </li>
             ))}
-            <li className={libres.length ? "border-t border-neutro-borde" : ""}>
+            <li>
               <button
                 type="button"
                 onClick={() => { setAbierto(false); onCrear(); }}
