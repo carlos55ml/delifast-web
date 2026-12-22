@@ -117,6 +117,7 @@ export function VistaImpresoras() {
                 <TarjetaOrdenador
                   key={agente.id}
                   agente={agente}
+                  descarga={descarga}
                   esDueno={esDueno}
                   onConfigurar={setConfigurando}
                   onProbar={probar}
@@ -237,7 +238,7 @@ function SinOrdenadores({ descarga, esDueno, onVincular }: { descarga?: Descarga
         <Boton tipo="secundario" disabled={!esDueno} title={esDueno ? undefined : SOLO_DUENO} onClick={onVincular}>Vincular ordenador</Boton>
       </div>
       <p className="texto-pequeno text-neutro-texto-secundario">
-        También para <OtrasVersiones descarga={descarga} sistema={sistema} /> · Se inicia con el ordenador y se actualiza sola
+        También para <OtrasVersiones descarga={descarga} sistema={sistema} /> · Se inicia con el ordenador y avisa de las versiones nuevas
       </p>
       {config.demo && (
         <p className="max-w-[34rem] texto-pequeno text-neutro-texto-secundario">
@@ -255,7 +256,8 @@ function AyudaDescarga({ descarga }: { descarga?: DescargaAgente }) {
     <aside aria-labelledby="titulo-delifast-print" className={`${tarjeta} gap-4 lg:w-[26.25rem] lg:shrink-0`}>
       <h2 id="titulo-delifast-print" className="texto-subtitulo">DeliFast Print</h2>
       <p className="texto-normal text-neutro-texto-secundario">
-        Programa para el ordenador del local que tiene las impresoras. Se inicia con el ordenador y se actualiza solo.
+        Programa para el ordenador del local que tiene las impresoras. Se inicia con el ordenador. En Windows se actualiza solo; en
+        Linux avisa de la versión nueva y se instala con su botón Actualizar.
       </p>
       <BotonDescarga descarga={descarga} sistema={sistema} className="w-full" />
       <p className="texto-pequeno text-neutro-texto-secundario">
@@ -278,6 +280,32 @@ function AyudaDescarga({ descarga }: { descarga?: DescargaAgente }) {
   );
 }
 
+/** Primera versión de DeliFast Print para Linux con el botón Actualizar (las anteriores, a mano). */
+const LINUX_CON_BOTON = [1, 0, 3];
+const anterior = (version: string, a: number[]) => {
+  const v = version.split(".").map(Number);
+  for (let i = 0; i < a.length; i++) if ((v[i] ?? 0) !== a[i]) return (v[i] ?? 0) < a[i]!;
+  return false;
+};
+
+/**
+ * Aviso de versión nueva. En Windows se instala sola al reiniciar; en Linux hace falta la
+ * contraseña de administrador: desde la 1.0.3 con el botón Actualizar del programa, y antes
+ * descargando el .deb e instalándolo a mano.
+ */
+function AvisoActualizacion({ agente, descarga }: { agente: AgenteImpresion; descarga?: DescargaAgente }) {
+  const estilo = "text-estado-aviso-texto";
+  if (agente.sistemaOperativo === "WINDOWS") return <span className={estilo}> · hay una versión nueva, se instalará sola al reiniciar</span>;
+  if (!anterior(agente.version, LINUX_CON_BOTON)) return <span className={estilo}> · hay una versión nueva: abre DeliFast Print y pulsa Actualizar</span>;
+  return (
+    <span className={estilo}>
+      {" · hay una versión nueva: "}
+      {descarga ? <a href={descarga.instaladores.LINUX} className="underline">descárgala (.deb)</a> : "descárgala"}
+      {" e instálala a mano; desde ahí se actualizará con un botón"}
+    </span>
+  );
+}
+
 /** Reloj que avanza cada 5 s: el "hace 31 s" y el paso a "Sin conexión" se ven sin recargar. */
 const TIC_MS = 5000;
 const suscribirReloj = (aviso: () => void) => {
@@ -290,8 +318,9 @@ function useAhora() {
 }
 
 /** Un ordenador de N17 con su estado (Conectado · hace 5 s) y sus impresoras. */
-function TarjetaOrdenador({ agente, esDueno, onConfigurar, onProbar, onDesvincular }: {
+function TarjetaOrdenador({ agente, descarga, esDueno, onConfigurar, onProbar, onDesvincular }: {
   agente: AgenteImpresion;
+  descarga?: DescargaAgente;
   esDueno: boolean;
   onConfigurar: (id: number) => void;
   onProbar: (impresora: Impresora) => void;
@@ -308,7 +337,7 @@ function TarjetaOrdenador({ agente, esDueno, onConfigurar, onProbar, onDesvincul
           <h3 className="texto-destacado">{agente.nombre}</h3>
           <p className="texto-pequeno text-neutro-texto-secundario">
             {TEXTO_SISTEMA[agente.sistemaOperativo]} · DeliFast Print {agente.version}
-            {agente.actualizado === false && <span className="text-estado-aviso-texto"> · hay una versión nueva, se instalará sola al reiniciar</span>}
+            {agente.actualizado === false && <AvisoActualizacion agente={agente} descarga={descarga} />}
           </p>
         </div>
         <div className="flex items-center gap-2">
