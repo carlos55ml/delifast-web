@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CampanaIncidencias } from "@/components/negocio/CabeceraNegocio";
+import { useNegocio } from "@/components/negocio/NegocioContexto";
 import { Cabecera, useFechaDeHoy } from "@/components/panel/Cabecera";
 import { Boton } from "@/components/ui/Boton";
 import { EtiquetaEstado } from "@/components/ui/EtiquetaEstado";
@@ -69,6 +70,8 @@ export function VistaHistorico({ ambito, negocioInicial = "" }: {
 
   const { datos: repartidores } = useConsulta(async () => (admin ? [] : datos(api.GET("/negocio/repartidores"))), [admin]);
   const { datos: negocios } = useConsulta(async () => (admin ? datos(api.GET("/admin/negocios")) : []), [admin]);
+  // En el panel del negocio, su nombre para el fichero exportado (en la administración no hay contexto).
+  const { negocio: negocioPanel } = useNegocio();
   const { datos: localidades } = useConsulta(async () => (admin ? datos(api.GET("/localidades")) : []), [admin]);
 
   const cambiar = (cambio: Partial<Filtros>) => {
@@ -284,6 +287,9 @@ export function VistaHistorico({ ambito, negocioInicial = "" }: {
           orden={orden}
           total={total}
           resumenFiltros={describirFiltros(filtrosConsulta, { negocios, localidades, repartidores })}
+          nombreNegocio={admin
+            ? negocios?.find((n) => String(n.id) === filtrosConsulta.negocioId)?.nombre
+            : negocioPanel?.nombre}
         />
       )}
     </>

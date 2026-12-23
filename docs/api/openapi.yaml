@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: DeliFast API
-  version: 0.20.0
+  version: 0.20.1
   description: |
     Contrato REST de la API de DeliFast (Spring Boot). Es la fuente de verdad compartida
     entre `DeliFast_Web` (que genera sus tipos con `npm run api:types`) y `DeliFast_Backend`
@@ -71,6 +71,7 @@ info:
       máximo y agotados (422) y suma los suplementos a `precioUnitario`. La elección se guarda
       como una modificación más con `tipo: OPCION` y `grupo` (nombre del grupo copiado), antes
       de los SIN y EXTRA. Los clientes deben ignorar un `tipo` de modificación que no conozcan.
+    - Nombre del fichero exportado (v0.20.1): describe los filtros aplicados, ver la respuesta `Exportacion`.
 servers:
   - url: http://localhost:8080
     description: Desarrollo local
@@ -2586,8 +2587,16 @@ components:
 
     Exportacion:
       description: |
-        Fichero para descargar, con `Content-Disposition: attachment` y el nombre
-        `pedidos-<negocio>-<fecha>[-productos].csv|xlsx` (`pedidos-delifast-...` en la administración).
+        Fichero para descargar, con `Content-Disposition: attachment` y un nombre que describe los
+        filtros (v0.20.1): `pedidos_<negocio>_<estado>_<origen>_<fechas>[_productos].csv|xlsx`, p. ej.
+        `pedidos_la-sirena_completo_todos_20261201-20261217.csv`.
+        - negocio: nombre del negocio sin acentos ni espacios; en la administración, el del filtro
+          `negocioId` o `todos`.
+        - estado: los estados filtrados unidos con `-` (`en-preparacion-entregado`), `aceptados`
+          con `soloAceptados` o `completo` sin filtro de estado.
+        - origen: `app`, `tlfn` (pedidos creados por el negocio) o `todos`.
+        - fechas: `aaaammdd-aaaammdd`, un solo día si desde y hasta coinciden, `desde-aaaammdd`,
+          `hasta-aaaammdd` o `todas-las-fechas`.
         Columnas (Negocio y Localidad solo en la administración):
         - Modo PEDIDO: Código, Fecha, [Negocio, Localidad], Origen, Estado, Cliente, Teléfono,
           Dirección, Método de pago, Productos ("2 x Pizza, 1 x Cola"), Unidades, Subtotal,

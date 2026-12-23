@@ -3116,8 +3116,16 @@ export interface components {
             };
         };
         /**
-         * @description Fichero para descargar, con `Content-Disposition: attachment` y el nombre
-         *     `pedidos-<negocio>-<fecha>[-productos].csv|xlsx` (`pedidos-delifast-...` en la administración).
+         * @description Fichero para descargar, con `Content-Disposition: attachment` y un nombre que describe los
+         *     filtros (v0.20.1): `pedidos_<negocio>_<estado>_<origen>_<fechas>[_productos].csv|xlsx`, p. ej.
+         *     `pedidos_la-sirena_completo_todos_20261201-20261217.csv`.
+         *     - negocio: nombre del negocio sin acentos ni espacios; en la administración, el del filtro
+         *       `negocioId` o `todos`.
+         *     - estado: los estados filtrados unidos con `-` (`en-preparacion-entregado`), `aceptados`
+         *       con `soloAceptados` o `completo` sin filtro de estado.
+         *     - origen: `app`, `tlfn` (pedidos creados por el negocio) o `todos`.
+         *     - fechas: `aaaammdd-aaaammdd`, un solo día si desde y hasta coinciden, `desde-aaaammdd`,
+         *       `hasta-aaaammdd` o `todas-las-fechas`.
          *     Columnas (Negocio y Localidad solo en la administración):
          *     - Modo PEDIDO: Código, Fecha, [Negocio, Localidad], Origen, Estado, Cliente, Teléfono,
          *       Dirección, Método de pago, Productos ("2 x Pizza, 1 x Cola"), Unidades, Subtotal,

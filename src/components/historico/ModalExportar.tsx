@@ -7,7 +7,8 @@ import { api } from "@/lib/api/client";
 import { descargar } from "@/lib/api/descarga";
 import type { FormatoExportacion, ModoExportacion, OrdenHistorico } from "@/lib/api/tipos";
 import { plural } from "@/lib/formato";
-import { type Ambito, type Filtros, diaIso, parametros } from "./filtros";
+import { nombreExportacion } from "@/lib/nombreExportacion";
+import { type Ambito, type Filtros, SOLO_ACEPTADOS, parametros } from "./filtros";
 
 /** Límite del backend: más pedidos devuelve 422 y hay que acotar los filtros. */
 const MAXIMO = 10_000;
@@ -22,7 +23,7 @@ const FORMATOS: { valor: FormatoExportacion; titulo: string; descripcion: string
  * paginar) a CSV o xlsx, con una fila por pedido o una por producto. El admin añade las columnas
  * Negocio y Localidad.
  */
-export function ModalExportar({ abierto, onCerrar, ambito, filtros, orden, total, resumenFiltros }: {
+export function ModalExportar({ abierto, onCerrar, ambito, filtros, orden, total, resumenFiltros, nombreNegocio }: {
   abierto: boolean;
   onCerrar: () => void;
   ambito: Ambito;
@@ -30,6 +31,8 @@ export function ModalExportar({ abierto, onCerrar, ambito, filtros, orden, total
   orden: OrdenHistorico;
   total: number;
   resumenFiltros: string;
+  /** Negocio del panel o el filtrado en la administración, para el nombre del fichero. */
+  nombreNegocio?: string;
 }) {
   const [formato, setFormato] = useState<FormatoExportacion>("CSV");
   const [modo, setModo] = useState<ModoExportacion>("PEDIDO");
@@ -51,8 +54,17 @@ export function ModalExportar({ abierto, onCerrar, ambito, filtros, orden, total
     setDescargando(true);
     setError(undefined);
     const query = { ...parametros(filtros, ambito, orden), formato, modo };
-    const extension = formato === "CSV" ? "csv" : "xlsx";
-    const nombre = `pedidos-${diaIso(new Date())}${modo === "PRODUCTO" ? "-productos" : ""}.${extension}`;
+    // De reserva: el backend manda el mismo nombre en Content-Disposition.
+    const nombre = nombreExportacion({
+      negocio: nombreNegocio ?? (admin ? undefined : "negocio"),
+      estados: filtros.estado && filtros.estado !== SOLO_ACEPTADOS ? [filtros.estado] : [],
+      soloAceptados: filtros.estado === SOLO_ACEPTADOS,
+      origen: filtros.origen || undefined,
+      desde: filtros.desde || undefined,
+      hasta: filtros.hasta || undefined,
+      porProducto: modo === "PRODUCTO",
+      extension: formato === "CSV" ? "csv" : "xlsx",
+    });
     try {
       await descargar(
         admin

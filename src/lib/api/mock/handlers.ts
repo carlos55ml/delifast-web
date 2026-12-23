@@ -1,5 +1,6 @@
 import { rolDemoNavegador } from "@/lib/auth/demo";
 import { TEXTO_TIPO_INCIDENCIA } from "@/lib/formato";
+import { nombreExportacion } from "@/lib/nombreExportacion";
 import type {
   AltaMiembro, AltaNegocio, DatosGrupoOpciones, DatosIngrediente, DatosMiembro, DatosMiNegocio, DatosNegocio, DatosProducto, LineaPedido, Modificacion, EstadoIncidencia, EstadoPedido, FranjaHorario, NegocioAdmin,
   MetodoPago, NuevoPedidoNegocio, PedidoNegocio, PerfilRepartidor, Problema, ProductoCarta, RepartoRepartidor, ResumenAdmin, TipoIncidencia,
@@ -812,7 +813,17 @@ export async function responderSimulado(request: Request, schemaPath: string): P
       const lista = filtrar(todosLosPedidos().filter((x) => admin || x.negocioId === perfilNegocio.negocioId), url.searchParams);
       if (lista.length > 10_000) return problema(422, "Hay más de 10 000 pedidos con estos filtros. Acota las fechas.");
       const porProducto = url.searchParams.get("modo") === "PRODUCTO";
-      const nombre = `pedidos-${admin ? "delifast" : "hamburgueseria-pepe"}-${new Date().toISOString().slice(0, 10)}${porProducto ? "-productos" : ""}.csv`;
+      const negocioId = admin ? Number(url.searchParams.get("negocioId")) || undefined : perfilNegocio.negocioId;
+      const nombre = nombreExportacion({
+        negocio: negocioId === undefined ? undefined : negocios.find((n) => n.id === negocioId)?.nombre ?? `negocio-${negocioId}`,
+        estados: url.searchParams.getAll("estado"),
+        soloAceptados: url.searchParams.get("soloAceptados") === "true",
+        origen: url.searchParams.get("origen") ?? undefined,
+        desde: url.searchParams.get("desde") ?? undefined,
+        hasta: url.searchParams.get("hasta") ?? undefined,
+        porProducto,
+        extension: "csv",
+      });
       return new Response(csv(lista, { admin, porProducto }), {
         headers: { "Content-Type": "text/csv; charset=UTF-8", "Content-Disposition": `attachment; filename="${nombre}"` },
       });
