@@ -10,7 +10,8 @@ import { iniciales } from "@/lib/formato";
 import { fijarMenuMovil, useEsMovil, useMenuMovilAbierto } from "./menuMovil";
 import { useUsuario } from "./UsuarioContexto";
 
-export type Seccion = { href: string; texto: string; icono: NombreIcono };
+/** `globo`: número en rojo junto al nombre (Soporte del administrador); 0 o sin valor, no sale. */
+export type Seccion = { href: string; texto: string; icono: NombreIcono; globo?: number };
 
 const elemento = "flex h-11 w-full shrink-0 items-center gap-3 rounded-[0.625rem] py-2.5 texto-normal transition focus-visible:outline-2 focus-visible:outline-marca-rojo";
 
@@ -107,19 +108,27 @@ export function BarraLateral({ etiqueta, secciones, descripcionUsuario }: {
         )}
       </div>
 
-      {secciones.map(({ href, texto, icono }) => {
+      {secciones.map(({ href, texto, icono, globo }) => {
+        const conGlobo = !!globo && globo > 0;
+        const textoGlobo = globo! > 99 ? "99+" : String(globo);
         const activa = href === inicio ? ruta === href : ruta.startsWith(href);
         return (
           <Link
             key={href}
             href={href}
             aria-current={activa ? "page" : undefined}
-            title={plegada ? texto : undefined}
+            title={plegada ? (conGlobo ? `${texto} (${globo} sin leer)` : texto) : undefined}
             onClick={cerrarMovil}
-            className={`${elemento} ${relleno} ${activa ? "bg-marca-rojo-claro font-semibold text-marca-rojo" : "text-neutro-texto-secundario hover:bg-neutro-fondo"}`}
+            className={`${elemento} ${relleno} relative ${activa ? "bg-marca-rojo-claro font-semibold text-marca-rojo" : "text-neutro-texto-secundario hover:bg-neutro-fondo"}`}
           >
             <Icono nombre={activa ? (`${icono}-activo` as NombreIcono) : icono} />
-            <span className={textoOculto}>{texto}</span>
+            <span className={plegada ? "sr-only" : "min-w-0 flex-1 truncate"}>{texto}</span>
+            {conGlobo && (
+              <span className={`flex h-5 min-w-5 items-center justify-center rounded-full bg-marca-rojo px-1.5 texto-etiqueta text-white ${plegada ? "absolute top-1 right-1 h-4 min-w-4 px-1 text-[0.625rem]" : ""}`}>
+                <span aria-hidden>{textoGlobo}</span>
+                <span className="sr-only">, {globo} sin leer</span>
+              </span>
+            )}
           </Link>
         );
       })}

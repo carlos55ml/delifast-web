@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: DeliFast API
-  version: 0.21.0
+  version: 0.22.0
   description: |
     Contrato REST de la API de DeliFast (Spring Boot). Es la fuente de verdad compartida
     entre `DeliFast_Web` (que genera sus tipos con `npm run api:types`) y `DeliFast_Backend`
@@ -80,6 +80,13 @@ info:
       responde 409. Los pedidos de la app se quedan en el negocio sin cliente ni datos de contacto
       (nombre, dirección y teléfono pasan a "Cuenta eliminada"), las incidencias sin autor
       ("Cuenta eliminada") y los repartos sin repartidor ("Repartidor eliminado", `id` nulo).
+    - Buzón de soporte (v0.22.0): el administrador lee y responde los correos de
+      soporte@delifast.es desde el panel (`/admin/soporte/**`, A10, A11). Los correos se quedan en
+      Resend Inboxes; la API hace de intermediaria con su clave (acceso completo) y aplica la
+      plantilla de conversación. El número de conversaciones sin leer se guarda en
+      `public.soporte_estado` (una fila, solo la lee ADMINISTRADOR por RLS), que la web escucha con
+      `postgres_changes`. Lo actualiza `POST /webhooks/resend` (firma Svix) y cada acción del panel.
+      429 = límite de correos de Resend; 503 = falta configurar el buzón; 502 = Resend no responde.
 servers:
   - url: http://localhost:8080
     description: Desarrollo local
@@ -89,6 +96,13 @@ tags:
   - name: Perfil
   - name: Localidades
   - name: Administración
+  - name: Administración · Soporte
+    description: |
+      Buzón soporte@delifast.es (Resend Inboxes) en el panel del administrador (A10, A11). Los ids
+      de conversación y de correo son los de Resend. Al abrir una conversación sin leer, la web
+      llama a `PATCH` con `leida: true`. Las respuestas y los correos nuevos se envían con la
+      plantilla de conversación (saludo, mensaje, "Un saludo," y firma); el texto se escapa.
+      Tiempo real: `postgres_changes` sobre `public.soporte_estado` (UPDATE) para el globo del menú.
   - name: Negocio · Carta
     description: Categorías, productos e ingredientes del negocio del token (N03, N03c, N19, RF-17).
   - name: Negocio · Configuración
@@ -153,6 +167,8 @@ tags:
       Pedidos del cliente (RF-08..RF-10). Mientras no se monte Realtime en la app, el seguimiento
       consulta `GET /pedidos/{id}` cada pocos segundos. El cliente comunica incidencias sobre sus
       pedidos (RF-12, v0.15.0) y ve la respuesta del negocio en `GET /pedidos/{id}/incidencias`.
+  - name: Webhooks
+    description: Avisos de servicios externos. Sin JWT; cada uno comprueba su propia firma.
 paths:
   /me:
     get:
@@ -495,6 +511,155 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problema" }
+
+  /admin/soporte/conversaciones:
+    get:
+      tags: [Administración · Soporte]
+      operationId: listarConversacionesSoporte
+      summary: Conversaciones de una carpeta, o búsqueda (A10)
+      description: |
+        20 por página, de la más reciente a la más antigua. Con `texto` busca en asunto, remitente
+        y contenido de todas las carpetas (ignora `carpeta` y `despues`).
+        La primera página de BANDEJA también recalcula las no leídas (Resend no avisa cuando se lee
+        un correo desde su propio panel).
+      parameters:
+        - name: carpeta
+          in: query
+          schema: { $ref: "#/components/schemas/CarpetaSoporte" }
+          description: BANDEJA (por defecto), ARCHIVADOS o ENVIADOS.
+        - name: texto
+          in: query
+          schema: { type: string, maxLength: 200 }
+        - name: despues
+          in: query
+          description: "`siguiente` de la página anterior."
+          schema: { type: string, maxLength: 100 }
+      responses:
+        "200":
+          description: Página de conversaciones
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaginaConversaciones" }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "502": { $ref: "#/components/responses/ErrorBuzon" }
+        "503": { $ref: "#/components/responses/BuzonSinConfigurar" }
+
+  /admin/soporte/conversaciones/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ConversacionId"
+    get:
+      tags: [Administración · Soporte]
+      operationId: obtenerConversacionSoporte
+      summary: Una conversación con sus correos (A10)
+      description: |
+        Correos del más antiguo al más nuevo. `html` llega tal cual: la web lo muestra en un iframe
+        aislado (sin scripts) y oculta las imágenes externas hasta que se pulse "Mostrar imágenes".
+        No marca la conversación como leída.
+      responses:
+        "200":
+          description: Conversación
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConversacionDetalle" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "502": { $ref: "#/components/responses/ErrorBuzon" }
+        "503": { $ref: "#/components/responses/BuzonSinConfigurar" }
+    patch:
+      tags: [Administración · Soporte]
+      operationId: cambiarConversacionSoporte
+      summary: Marcar como leída o no leída, archivar o devolver a la bandeja
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CambioConversacion" }
+      responses:
+        "204": { description: Cambiada (y contador recalculado) }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "422":
+          description: Carpeta distinta de BANDEJA o ARCHIVADOS
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problema" }
+        "502": { $ref: "#/components/responses/ErrorBuzon" }
+        "503": { $ref: "#/components/responses/BuzonSinConfigurar" }
+
+  /admin/soporte/conversaciones/{id}/respuestas:
+    parameters:
+      - $ref: "#/components/parameters/ConversacionId"
+    post:
+      tags: [Administración · Soporte]
+      operationId: responderConversacionSoporte
+      summary: Responder dentro de la conversación (A10)
+      description: Responde al último correo recibido del hilo, desde soporte@delifast.es.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RespuestaSoporte" }
+      responses:
+        "201":
+          description: Enviada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CorreoEnviado" }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "429": { $ref: "#/components/responses/LimiteCorreos" }
+        "502": { $ref: "#/components/responses/ErrorBuzon" }
+        "503": { $ref: "#/components/responses/BuzonSinConfigurar" }
+
+  /admin/soporte/correos:
+    post:
+      tags: [Administración · Soporte]
+      operationId: enviarCorreoSoporte
+      summary: Escribir un correo nuevo desde soporte@ (A11)
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CorreoNuevoSoporte" }
+      responses:
+        "201":
+          description: Enviado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CorreoEnviado" }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "429": { $ref: "#/components/responses/LimiteCorreos" }
+        "502": { $ref: "#/components/responses/ErrorBuzon" }
+        "503": { $ref: "#/components/responses/BuzonSinConfigurar" }
+
+  /admin/soporte/no-leidas:
+    get:
+      tags: [Administración · Soporte]
+      operationId: contarNoLeidasSoporte
+      summary: Conversaciones sin leer (globo del menú lateral)
+      description: |
+        Lee `public.soporte_estado`, sin llamar a Resend. Sirve para la primera carga; los cambios
+        llegan por Realtime.
+      responses:
+        "200":
+          description: Contador
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NoLeidasSoporte" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
 
   /negocio:
     get:
@@ -2473,6 +2638,47 @@ paths:
               schema: { $ref: "#/components/schemas/ActualizacionAgente" }
         "400": { $ref: "#/components/responses/Validacion" }
 
+
+  /webhooks/resend:
+    post:
+      tags: [Webhooks]
+      operationId: recibirWebhookResend
+      summary: Evento de Resend (buzón de soporte)
+      description: |
+        Lo llama Resend (configurado en Resend › Webhooks con los eventos `inbox.email.received`,
+        `inbox.email.sent`, `inbox.thread.created` e `inbox.thread.folder.updated`). Sin JWT: se
+        comprueba la firma Svix (`svix-id`, `svix-timestamp`, `svix-signature`) con
+        `RESEND_WEBHOOK_SECRET` y se rechaza si la marca de tiempo tiene más de 5 minutos. Con un
+        evento `inbox.*` recalcula las conversaciones sin leer. Resend reintenta si no recibe un 2xx.
+      security: []
+      parameters:
+        - { name: svix-id, in: header, schema: { type: string } }
+        - { name: svix-timestamp, in: header, schema: { type: string } }
+        - { name: svix-signature, in: header, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                type: { type: string, examples: [inbox.email.received] }
+                created_at: { type: string, format: date-time }
+                data: { type: object }
+      responses:
+        "204": { description: Recibido }
+        "400":
+          description: El cuerpo no es JSON
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problema" }
+        "401":
+          description: Firma no válida o caducada
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problema" }
+        "502": { $ref: "#/components/responses/ErrorBuzon" }
+        "503": { $ref: "#/components/responses/BuzonSinConfigurar" }
 components:
   securitySchemes:
     bearerAuth:
@@ -2489,6 +2695,20 @@ components:
         vincular. El backend guarda su SHA-256 en `agentes_impresion.token_hash`.
 
   parameters:
+    ConversacionId:
+      name: id
+      in: path
+      required: true
+      description: Id del hilo en Resend.
+      schema: { type: string, maxLength: 100 }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: |
+        Clave única por envío (la web genera un UUID al pulsar Enviar). Si se repite la petición
+        con la misma clave en 24 h, Resend no manda otro correo.
+      schema: { type: string, maxLength: 256 }
     DireccionId:
       name: id
       in: path
@@ -2659,6 +2879,23 @@ components:
       schema: { type: string, minLength: 8, maxLength: 9, examples: [ABCD-2345] }
 
   responses:
+    LimiteCorreos:
+      description: |
+        Límite de Resend: 100 correos al día en el plan gratis (cuentan enviados y recibidos; se
+        reinicia a medianoche UTC), el mensual o demasiadas peticiones. `detail` lo explica.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problema" }
+    ErrorBuzon:
+      description: Resend no ha respondido o ha dado un error
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problema" }
+    BuzonSinConfigurar:
+      description: Falta RESEND_API_KEY (o RESEND_WEBHOOK_SECRET en el webhook), o el buzón no existe en Resend
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problema" }
     Validacion:
       description: Datos de entrada no válidos
       content:
@@ -4310,3 +4547,113 @@ components:
               grupo: { type: [string, "null"], description: (v0.20.0) Nombre del grupo en OPCION., examples: [Carne] }
               nombre: { type: string, examples: [Cebolla] }
               precio: { type: [number, "null"], examples: [1.0] }
+    CarpetaSoporte:
+      type: string
+      enum: [BANDEJA, ARCHIVADOS, ENVIADOS, SPAM, PAPELERA]
+      description: Carpeta en Resend. El panel solo lista BANDEJA, ARCHIVADOS y ENVIADOS.
+    ConversacionResumen:
+      type: object
+      required: [id, nombre, correo, numeroCorreos, leida, tieneAdjuntos, carpeta, ultimaActividad]
+      properties:
+        id: { type: string }
+        asunto: { type: [string, "null"], examples: [No me llega el correo de invitación] }
+        nombre:
+          type: string
+          description: La otra persona (remitente o, en Enviados, destinatario). Sin nombre, su correo.
+          examples: [Lucía Martín]
+        correo: { type: string, examples: [lucia.martin@gmail.com] }
+        numeroCorreos: { type: integer, examples: [3] }
+        leida: { type: boolean, description: true solo si todos sus correos están leídos }
+        tieneAdjuntos: { type: boolean }
+        carpeta: { $ref: "#/components/schemas/CarpetaSoporte" }
+        ultimaActividad: { type: string, format: date-time }
+    PaginaConversaciones:
+      type: object
+      required: [contenido]
+      properties:
+        contenido:
+          type: array
+          items: { $ref: "#/components/schemas/ConversacionResumen" }
+        siguiente:
+          type: [string, "null"]
+          description: Valor de `despues` para la página siguiente; null si no hay más.
+    AdjuntoSoporte:
+      type: object
+      required: [nombre]
+      description: En la v1 solo se muestran nombre y tamaño; el fichero se abre desde el panel de Resend.
+      properties:
+        nombre: { type: string, examples: [foto-pizza.jpg] }
+        tamano: { type: [integer, "null"], format: int64, description: Bytes }
+    CorreoSoporte:
+      type: object
+      required: [id, recibido, nombre, correo, para, cc, fecha, adjuntos]
+      properties:
+        id: { type: string }
+        recibido: { type: boolean, description: "true = lo recibió soporte@; false = lo envió soporte@" }
+        nombre: { type: string }
+        correo: { type: string }
+        para: { type: array, items: { type: string } }
+        cc: { type: array, items: { type: string } }
+        fecha: { type: string, format: date-time }
+        html:
+          type: [string, "null"]
+          description: HTML tal cual llegó; mostrar solo en un iframe aislado.
+        texto: { type: [string, "null"] }
+        adjuntos:
+          type: array
+          items: { $ref: "#/components/schemas/AdjuntoSoporte" }
+    ConversacionDetalle:
+      type: object
+      required: [id, carpeta, leida, correos]
+      properties:
+        id: { type: string }
+        asunto: { type: [string, "null"] }
+        carpeta: { $ref: "#/components/schemas/CarpetaSoporte" }
+        leida: { type: boolean }
+        correos:
+          type: array
+          items: { $ref: "#/components/schemas/CorreoSoporte" }
+    CambioConversacion:
+      type: object
+      description: Lo que no llega no cambia.
+      properties:
+        leida: { type: [boolean, "null"] }
+        carpeta:
+          description: Solo BANDEJA o ARCHIVADOS (422 en otro caso).
+          oneOf:
+            - $ref: "#/components/schemas/CarpetaSoporte"
+            - type: "null"
+    RespuestaSoporte:
+      type: object
+      required: [mensaje, firma]
+      properties:
+        saludo:
+          type: [string, "null"]
+          maxLength: 200
+          description: Primera línea. Vacío = sin saludo.
+          examples: ["Hola, Lucía:"]
+        mensaje:
+          type: string
+          maxLength: 20000
+          description: Texto plano; una línea en blanco separa párrafos.
+        firma: { type: string, maxLength: 100, examples: [Carlos Moran] }
+    CorreoNuevoSoporte:
+      type: object
+      required: [para, asunto, mensaje, firma]
+      properties:
+        para: { type: string, format: email, maxLength: 254 }
+        asunto: { type: string, maxLength: 200 }
+        saludo: { type: [string, "null"], maxLength: 200 }
+        mensaje: { type: string, maxLength: 20000 }
+        firma: { type: string, maxLength: 100 }
+    CorreoEnviado:
+      type: object
+      required: [correoId]
+      properties:
+        correoId: { type: string, description: Id del correo en Resend }
+    NoLeidasSoporte:
+      type: object
+      required: [total, actualizadoEn]
+      properties:
+        total: { type: integer, minimum: 0, examples: [2] }
+        actualizadoEn: { type: string, format: date-time }

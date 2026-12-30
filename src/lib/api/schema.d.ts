@@ -260,6 +260,116 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/soporte/conversaciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Conversaciones de una carpeta, o búsqueda (A10)
+         * @description 20 por página, de la más reciente a la más antigua. Con `texto` busca en asunto, remitente
+         *     y contenido de todas las carpetas (ignora `carpeta` y `despues`).
+         *     La primera página de BANDEJA también recalcula las no leídas (Resend no avisa cuando se lee
+         *     un correo desde su propio panel).
+         */
+        get: operations["listarConversacionesSoporte"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/soporte/conversaciones/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id del hilo en Resend. */
+                id: components["parameters"]["ConversacionId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Una conversación con sus correos (A10)
+         * @description Correos del más antiguo al más nuevo. `html` llega tal cual: la web lo muestra en un iframe
+         *     aislado (sin scripts) y oculta las imágenes externas hasta que se pulse "Mostrar imágenes".
+         *     No marca la conversación como leída.
+         */
+        get: operations["obtenerConversacionSoporte"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Marcar como leída o no leída, archivar o devolver a la bandeja */
+        patch: operations["cambiarConversacionSoporte"];
+        trace?: never;
+    };
+    "/admin/soporte/conversaciones/{id}/respuestas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id del hilo en Resend. */
+                id: components["parameters"]["ConversacionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Responder dentro de la conversación (A10)
+         * @description Responde al último correo recibido del hilo, desde soporte@delifast.es.
+         */
+        post: operations["responderConversacionSoporte"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/soporte/correos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Escribir un correo nuevo desde soporte@ (A11) */
+        post: operations["enviarCorreoSoporte"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/soporte/no-leidas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Conversaciones sin leer (globo del menú lateral)
+         * @description Lee `public.soporte_estado`, sin llamar a Resend. Sirve para la primera carga; los cambios
+         *     llegan por Realtime.
+         */
+        get: operations["contarNoLeidasSoporte"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/negocio": {
         parameters: {
             query?: never;
@@ -1683,6 +1793,30 @@ export interface paths {
         get: operations["comprobarActualizacion"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhooks/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Evento de Resend (buzón de soporte)
+         * @description Lo llama Resend (configurado en Resend › Webhooks con los eventos `inbox.email.received`,
+         *     `inbox.email.sent`, `inbox.thread.created` e `inbox.thread.folder.updated`). Sin JWT: se
+         *     comprueba la firma Svix (`svix-id`, `svix-timestamp`, `svix-signature`) con
+         *     `RESEND_WEBHOOK_SECRET` y se rechaza si la marca de tiempo tiene más de 5 minutos. Con un
+         *     evento `inbox.*` recalcula las conversaciones sin leer. Resend reintenta si no recibe un 2xx.
+         */
+        post: operations["recibirWebhookResend"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3139,8 +3273,135 @@ export interface components {
                 precio?: number | null;
             }[];
         };
+        /**
+         * @description Carpeta en Resend. El panel solo lista BANDEJA, ARCHIVADOS y ENVIADOS.
+         * @enum {string}
+         */
+        CarpetaSoporte: "BANDEJA" | "ARCHIVADOS" | "ENVIADOS" | "SPAM" | "PAPELERA";
+        ConversacionResumen: {
+            id: string;
+            /** @example No me llega el correo de invitación */
+            asunto?: string | null;
+            /**
+             * @description La otra persona (remitente o, en Enviados, destinatario). Sin nombre, su correo.
+             * @example Lucía Martín
+             */
+            nombre: string;
+            /** @example lucia.martin@gmail.com */
+            correo: string;
+            /** @example 3 */
+            numeroCorreos: number;
+            /** @description true solo si todos sus correos están leídos */
+            leida: boolean;
+            tieneAdjuntos: boolean;
+            carpeta: components["schemas"]["CarpetaSoporte"];
+            /** Format: date-time */
+            ultimaActividad: string;
+        };
+        PaginaConversaciones: {
+            contenido: components["schemas"]["ConversacionResumen"][];
+            /** @description Valor de `despues` para la página siguiente; null si no hay más. */
+            siguiente?: string | null;
+        };
+        /** @description En la v1 solo se muestran nombre y tamaño; el fichero se abre desde el panel de Resend. */
+        AdjuntoSoporte: {
+            /** @example foto-pizza.jpg */
+            nombre: string;
+            /**
+             * Format: int64
+             * @description Bytes
+             */
+            tamano?: number | null;
+        };
+        CorreoSoporte: {
+            id: string;
+            /** @description true = lo recibió soporte@; false = lo envió soporte@ */
+            recibido: boolean;
+            nombre: string;
+            correo: string;
+            para: string[];
+            cc: string[];
+            /** Format: date-time */
+            fecha: string;
+            /** @description HTML tal cual llegó; mostrar solo en un iframe aislado. */
+            html?: string | null;
+            texto?: string | null;
+            adjuntos: components["schemas"]["AdjuntoSoporte"][];
+        };
+        ConversacionDetalle: {
+            id: string;
+            asunto?: string | null;
+            carpeta: components["schemas"]["CarpetaSoporte"];
+            leida: boolean;
+            correos: components["schemas"]["CorreoSoporte"][];
+        };
+        /** @description Lo que no llega no cambia. */
+        CambioConversacion: {
+            leida?: boolean | null;
+            /** @description Solo BANDEJA o ARCHIVADOS (422 en otro caso). */
+            carpeta?: components["schemas"]["CarpetaSoporte"] | null;
+        };
+        RespuestaSoporte: {
+            /**
+             * @description Primera línea. Vacío = sin saludo.
+             * @example Hola, Lucía:
+             */
+            saludo?: string | null;
+            /** @description Texto plano; una línea en blanco separa párrafos. */
+            mensaje: string;
+            /** @example Carlos Moran */
+            firma: string;
+        };
+        CorreoNuevoSoporte: {
+            /** Format: email */
+            para: string;
+            asunto: string;
+            saludo?: string | null;
+            mensaje: string;
+            firma: string;
+        };
+        CorreoEnviado: {
+            /** @description Id del correo en Resend */
+            correoId: string;
+        };
+        NoLeidasSoporte: {
+            /** @example 2 */
+            total: number;
+            /** Format: date-time */
+            actualizadoEn: string;
+        };
     };
     responses: {
+        /**
+         * @description Límite de Resend: 100 correos al día en el plan gratis (cuentan enviados y recibidos; se
+         *     reinicia a medianoche UTC), el mensual o demasiadas peticiones. `detail` lo explica.
+         */
+        LimiteCorreos: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problema"];
+            };
+        };
+        /** @description Resend no ha respondido o ha dado un error */
+        ErrorBuzon: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problema"];
+            };
+        };
+        /** @description Falta RESEND_API_KEY (o RESEND_WEBHOOK_SECRET en el webhook), o el buzón no existe en Resend */
+        BuzonSinConfigurar: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problema"];
+            };
+        };
         /** @description Datos de entrada no válidos */
         Validacion: {
             headers: {
@@ -3263,6 +3524,13 @@ export interface components {
         };
     };
     parameters: {
+        /** @description Id del hilo en Resend. */
+        ConversacionId: string;
+        /**
+         * @description Clave única por envío (la web genera un UUID al pulsar Enviar). Si se repite la petición
+         *     con la misma clave en 24 h, Resend no manda otro correo.
+         */
+        IdempotencyKey: string;
         DireccionId: number;
         NegocioId: number;
         PedidoId: number;
@@ -3764,6 +4032,202 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problema"];
                 };
             };
+        };
+    };
+    listarConversacionesSoporte: {
+        parameters: {
+            query?: {
+                /** @description BANDEJA (por defecto), ARCHIVADOS o ENVIADOS. */
+                carpeta?: components["schemas"]["CarpetaSoporte"];
+                texto?: string;
+                /** @description `siguiente` de la página anterior. */
+                despues?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Página de conversaciones */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaConversaciones"];
+                };
+            };
+            400: components["responses"]["Validacion"];
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            502: components["responses"]["ErrorBuzon"];
+            503: components["responses"]["BuzonSinConfigurar"];
+        };
+    };
+    obtenerConversacionSoporte: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id del hilo en Resend. */
+                id: components["parameters"]["ConversacionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Conversación */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversacionDetalle"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            404: components["responses"]["NoEncontrado"];
+            502: components["responses"]["ErrorBuzon"];
+            503: components["responses"]["BuzonSinConfigurar"];
+        };
+    };
+    cambiarConversacionSoporte: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id del hilo en Resend. */
+                id: components["parameters"]["ConversacionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambioConversacion"];
+            };
+        };
+        responses: {
+            /** @description Cambiada (y contador recalculado) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description Carpeta distinta de BANDEJA o ARCHIVADOS */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            502: components["responses"]["ErrorBuzon"];
+            503: components["responses"]["BuzonSinConfigurar"];
+        };
+    };
+    responderConversacionSoporte: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Clave única por envío (la web genera un UUID al pulsar Enviar). Si se repite la petición
+                 *     con la misma clave en 24 h, Resend no manda otro correo.
+                 */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Id del hilo en Resend. */
+                id: components["parameters"]["ConversacionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RespuestaSoporte"];
+            };
+        };
+        responses: {
+            /** @description Enviada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorreoEnviado"];
+                };
+            };
+            400: components["responses"]["Validacion"];
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            404: components["responses"]["NoEncontrado"];
+            429: components["responses"]["LimiteCorreos"];
+            502: components["responses"]["ErrorBuzon"];
+            503: components["responses"]["BuzonSinConfigurar"];
+        };
+    };
+    enviarCorreoSoporte: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Clave única por envío (la web genera un UUID al pulsar Enviar). Si se repite la petición
+                 *     con la misma clave en 24 h, Resend no manda otro correo.
+                 */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorreoNuevoSoporte"];
+            };
+        };
+        responses: {
+            /** @description Enviado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorreoEnviado"];
+                };
+            };
+            400: components["responses"]["Validacion"];
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            429: components["responses"]["LimiteCorreos"];
+            502: components["responses"]["ErrorBuzon"];
+            503: components["responses"]["BuzonSinConfigurar"];
+        };
+    };
+    contarNoLeidasSoporte: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Contador */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoLeidasSoporte"];
+                };
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
         };
     };
     obtenerMiNegocio: {
@@ -6212,6 +6676,58 @@ export interface operations {
                 };
             };
             400: components["responses"]["Validacion"];
+        };
+    };
+    recibirWebhookResend: {
+        parameters: {
+            query?: never;
+            header?: {
+                "svix-id"?: string;
+                "svix-timestamp"?: string;
+                "svix-signature"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @example inbox.email.received */
+                    type?: string;
+                    /** Format: date-time */
+                    created_at?: string;
+                    data?: Record<string, never>;
+                };
+            };
+        };
+        responses: {
+            /** @description Recibido */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El cuerpo no es JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Firma no válida o caducada */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            502: components["responses"]["ErrorBuzon"];
+            503: components["responses"]["BuzonSinConfigurar"];
         };
     };
 }

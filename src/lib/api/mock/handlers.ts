@@ -7,6 +7,7 @@ import type {
 } from "../tipos";
 import { incidencias, localidades, negocios, repartidoresEnRuta } from "./datos";
 import { estadisticasSimuladas } from "./estadisticas";
+import { responderSoporte } from "./soporte";
 import { actualizarImpresion, descartarTrabajos, encolarTrabajos, responderImpresion } from "./impresion";
 import { aDetalle, aFila, csv, filtrar, resumir, todosLosPedidos } from "./historico";
 import { carta, conIngredientes, crearPedido, empleados, grupoApi, grupos, gruposDeProducto, ingredienteApi, ingredientes, ingredientesDeProducto, siguienteIdGrupo, siguienteIdIngrediente, incidenciasNegocio, miNegocio, pedidos, perfilNegocio, perfilRepartidor, programarIncidenciaSimulada, repartidores } from "./datosNegocio";
@@ -850,6 +851,8 @@ export async function responderSimulado(request: Request, schemaPath: string): P
     }
 
     default:
-      return (await responderImpresion(request, ruta, url, json, problema)) ?? problema(404, `El simulador no implementa ${ruta}`);
+      return (await responderImpresion(request, ruta, url, json, problema))
+        ?? (await responderSoporte(request, ruta, url, json, problema))
+        ?? problema(404, `El simulador no implementa ${ruta}`);
   }
 }

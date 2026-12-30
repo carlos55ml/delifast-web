@@ -84,6 +84,32 @@ export function escucharRepartos(repartidorId: string, alCambiar: () => void): (
   };
 }
 
+/**
+ * Escucha el contador de correos de soporte sin leer (Realtime sobre `public.soporte_estado`,
+ * desde V13 del backend: una sola fila que solo puede leer el ADMINISTRADOR). El backend la
+ * actualiza con el webhook de Resend. Avisa con el total nuevo; al reconectar, sin total (hay que
+ * volver a pedirlo). En modo simulado no avisa.
+ */
+export function escucharSoporte(alCambiar: (total?: number) => void): () => void {
+  if (config.apiMock || !config.supabaseUrl) return () => {};
+  let cancelado = false;
+  let cancelar = () => {};
+  void suscribir(
+    "soporte-no-leidas",
+    { event: "*", schema: "public", table: "soporte_estado" },
+    (payload) => {
+      const fila = payload.new as { no_leidas?: number } | undefined;
+      alCambiar(typeof fila?.no_leidas === "number" ? fila.no_leidas : undefined);
+    },
+    () => alCambiar(),
+    () => cancelado,
+  ).then((c) => (cancelado ? c() : (cancelar = c)));
+  return () => {
+    cancelado = true;
+    cancelar();
+  };
+}
+
 type Filtro = { event: "*"; schema: string; table: string; filter?: string };
 
 /** Cambios seguidos (p. ej. varios pedidos a la vez) se agrupan en un solo aviso para no recargar de más. */
