@@ -73,6 +73,12 @@ export function VistaSoporte() {
   }, [recargar]);
 
   // Un correo nuevo (webhook → contador) también trae la lista al día si estás en la bandeja.
+  // En el móvil la conversación sustituye a la lista: se empieza a leer desde arriba.
+  const detalle = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (seleccion && !window.matchMedia("(min-width: 1024px)").matches) detalle.current?.scrollIntoView({ block: "start" });
+  }, [seleccion]);
+
   const anterior = useRef(noLeidas);
   useEffect(() => {
     if (anterior.current !== undefined && noLeidas !== undefined && noLeidas > anterior.current && carpeta === "BANDEJA" && !busqueda) recargar();
@@ -185,7 +191,7 @@ export function VistaSoporte() {
             )}
           </section>
 
-          <section aria-label="Conversación" className={`flex min-h-[28rem] min-w-0 flex-col rounded-2xl bg-white shadow-tarjeta ${seleccion ? "" : "max-lg:hidden"}`}>
+          <section ref={detalle} aria-label="Conversación" className={`flex min-h-[28rem] min-w-0 flex-col rounded-2xl bg-white shadow-tarjeta ${seleccion ? "" : "max-lg:hidden"}`}>
             {seleccion ? (
               <DetalleConversacion
                 key={seleccion}

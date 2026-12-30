@@ -80,24 +80,31 @@ export function DetalleConversacion({ id, onVolver, onLeida, onMovida, onEnviada
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-start gap-3 border-b border-neutro-borde px-4 py-4 md:px-6">
+      <div className="flex items-start gap-2 border-b border-neutro-borde px-3 py-3 md:gap-3 md:px-6 md:py-4">
         <button type="button" onClick={onVolver} aria-label="Volver a la lista"
           className="-ml-1 flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-[0.625rem] hover:bg-neutro-fondo focus-visible:outline-2 focus-visible:outline-marca-rojo lg:hidden">
           <Icono nombre="atras" />
         </button>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <h2 className="texto-subtitulo break-words">{conversacion.asunto || "(Sin asunto)"}</h2>
-          <p className="truncate texto-pequeno text-neutro-texto-secundario">
+          <p className="break-all texto-pequeno text-neutro-texto-secundario lg:truncate lg:break-normal">
             {nombreOtro && nombreOtro !== correoOtro ? `${nombreOtro} <${correoOtro}>` : correoOtro} · {contar(conversacion.correos.length)}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Boton tipo="secundario" disabled={ocupado} onClick={() => cambiar({ leida: !conversacion.leida })}>
-            {conversacion.leida ? "Marcar como no leído" : "Marcar como leído"}
+        {/* En el móvil, las acciones son solo iconos para que el asunto tenga sitio. */}
+        <div className="flex shrink-0 gap-2">
+          <Boton tipo="secundario" disabled={ocupado} onClick={() => cambiar({ leida: !conversacion.leida })}
+            aria-label={conversacion.leida ? "Marcar como no leído" : "Marcar como leído"} title={conversacion.leida ? "Marcar como no leído" : "Marcar como leído"}
+            className="max-lg:size-10 max-lg:px-0">
+            <Icono nombre={conversacion.leida ? "no-leido" : "correo"} className="size-5 lg:hidden" />
+            <span className="hidden lg:inline">{conversacion.leida ? "Marcar como no leído" : "Marcar como leído"}</span>
           </Boton>
           {conversacion.carpeta !== "ENVIADOS" && (
-            <Boton tipo="secundario" disabled={ocupado} onClick={() => cambiar({ carpeta: archivada ? "BANDEJA" : "ARCHIVADOS" })}>
-              {archivada ? "Mover a la bandeja" : "Archivar"}
+            <Boton tipo="secundario" disabled={ocupado} onClick={() => cambiar({ carpeta: archivada ? "BANDEJA" : "ARCHIVADOS" })}
+              aria-label={archivada ? "Mover a la bandeja" : "Archivar"} title={archivada ? "Mover a la bandeja" : "Archivar"}
+              className="max-lg:size-10 max-lg:px-0">
+              <Icono nombre={archivada ? "correo" : "archivar"} className="size-5 lg:hidden" />
+              <span className="hidden lg:inline">{archivada ? "Mover a la bandeja" : "Archivar"}</span>
             </Boton>
           )}
         </div>
@@ -118,17 +125,18 @@ export function DetalleConversacion({ id, onVolver, onLeida, onMovida, onEnviada
 
 function Correos({ correos }: { correos: CorreoSoporte[] }) {
   const usuario = useUsuario();
-  const final = useRef<HTMLDivElement>(null);
-  // Como en Figma, se abre mostrando el último correo.
-  // En llaves: en Chrome reciente scrollIntoView devuelve una promesa y useEffect la tomaría por la limpieza.
+  const lista = useRef<HTMLDivElement>(null);
+  // En escritorio la lista tiene su propio scroll y se abre mostrando el último correo (como en
+  // Figma). En el móvil se lee de arriba abajo con la página, empezando por el asunto.
   useEffect(() => {
-    final.current?.scrollIntoView({ block: "nearest" });
+    const el = lista.current;
+    if (el && window.matchMedia("(min-width: 1024px)").matches) el.scrollTop = el.scrollHeight;
   }, [correos.length]);
 
   return (
-    <div className="flex max-h-[60vh] min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-neutro-fondo px-4 py-4 md:px-6 lg:max-h-none">
+    <div ref={lista} className="flex flex-col gap-3 bg-neutro-fondo px-3 py-3 md:px-6 md:py-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
       {correos.map((c) => (
-        <article key={c.id} className={`flex flex-col gap-3 rounded-xl border border-neutro-borde bg-white px-5 py-4 ${c.recibido ? "" : "border-l-[3px] border-l-marca-rojo"}`}>
+        <article key={c.id} className={`flex flex-col gap-3 rounded-xl border border-neutro-borde bg-white px-4 py-3 md:px-5 md:py-4 ${c.recibido ? "" : "border-l-[3px] border-l-marca-rojo"}`}>
           <header className="flex items-start gap-3">
             <span className={`flex size-8 shrink-0 items-center justify-center rounded-full texto-etiqueta ${c.recibido ? "bg-marca-rojo-claro text-marca-rojo" : "bg-marca-rojo text-white"}`} aria-hidden>
               {iniciales(c.recibido ? c.nombre : (usuario?.nombre ?? "Soporte"))}
@@ -159,7 +167,6 @@ function Correos({ correos }: { correos: CorreoSoporte[] }) {
           )}
         </article>
       ))}
-      <div ref={final} />
     </div>
   );
 }
@@ -169,6 +176,12 @@ function Respuesta({ conversacionId, nombre, onEnviada }: { conversacionId: stri
   const [saludo, setSaludo] = useState(() => saludoPara(nombre));
   const [mensaje, setMensaje] = useState("");
   const [previa, setPrevia] = useState(false);
+  // En el móvil el formulario se abre con «Responder» (en escritorio siempre está a la vista).
+  const [abierta, setAbierta] = useState(false);
+  const formularioRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (abierta) formularioRef.current?.querySelector("textarea")?.focus();
+  }, [abierta]);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string>();
   const [errores, setErrores] = useState<Record<string, string>>({});
@@ -188,6 +201,7 @@ function Respuesta({ conversacionId, nombre, onEnviada }: { conversacionId: stri
       }));
       setMensaje("");
       setPrevia(false);
+      setAbierta(false);
       clave.current = undefined;
       onEnviada();
     } catch (err) {
@@ -199,9 +213,32 @@ function Respuesta({ conversacionId, nombre, onEnviada }: { conversacionId: stri
     }
   }
 
+  if (!abierta) {
+    // Solo en el móvil: barra fija abajo con el botón que abre el formulario.
+    return (
+      <>
+        <div className="sticky bottom-0 z-10 border-t border-neutro-borde bg-white px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
+          <Boton onClick={() => setAbierta(true)} className="w-full">
+            <Icono nombre="enviar" className="mr-2 size-4 brightness-0 invert" />
+            {mensaje.trim() ? "Seguir respondiendo" : `Responder a ${nombre}`}
+          </Boton>
+        </div>
+        <div className="hidden lg:block">{formulario()}</div>
+      </>
+    );
+  }
+  return formulario();
+
+  function formulario() {
   return (
-    <form onSubmit={enviar} className="flex flex-col gap-3 border-t border-neutro-borde px-4 py-4 md:px-6">
-      <h3 className="texto-destacado">Responder a {nombre}</h3>
+    <form ref={formularioRef} onSubmit={enviar} className="flex flex-col gap-3 border-t border-neutro-borde px-3 py-4 md:px-6">
+      <div className="flex items-center gap-2">
+        <h3 className="min-w-0 flex-1 truncate texto-destacado">Responder a {nombre}</h3>
+        <button type="button" onClick={() => setAbierta(false)} aria-label="Cerrar la respuesta (se guarda lo escrito)"
+          className="-m-2 flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-neutro-fondo focus-visible:outline-2 focus-visible:outline-marca-rojo lg:hidden">
+          <Icono nombre="cerrar" />
+        </button>
+      </div>
       {error && <Aviso tono="error" onCerrar={() => setError(undefined)}>{error}</Aviso>}
       <div className="flex flex-col gap-3 sm:flex-row">
         <CampoTexto etiqueta="Saludo" value={saludo} onChange={(e) => setSaludo(e.target.value)} maxLength={200} error={errores.saludo} />
@@ -213,14 +250,17 @@ function Respuesta({ conversacionId, nombre, onEnviada }: { conversacionId: stri
         <CampoMensaje rows={3} value={mensaje} onChange={(e) => setMensaje(e.target.value)} placeholder="Escribe tu respuesta…" aria-invalid={errores.mensaje ? true : undefined} />
       )}
       {errores.mensaje && <p className="texto-etiqueta text-estado-error">{errores.mensaje}</p>}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <p className="min-w-0 flex-1 texto-etiqueta font-normal text-neutro-texto-secundario">{NOTA_PLANTILLA}</p>
-        <Boton tipo="fantasma" onClick={() => setPrevia((p) => !p)}>{previa ? "Editar" : "Vista previa"}</Boton>
-        <Boton type="submit" disabled={enviando}>
-          <Icono nombre="enviar" className="mr-2 size-4 brightness-0 invert" />
-          {enviando ? "Enviando…" : "Enviar respuesta"}
-        </Boton>
+        <div className="flex gap-3">
+          <Boton tipo="fantasma" onClick={() => setPrevia((p) => !p)} className="max-sm:flex-1">{previa ? "Editar" : "Vista previa"}</Boton>
+          <Boton type="submit" disabled={enviando} className="max-sm:flex-1">
+            <Icono nombre="enviar" className="mr-2 size-4 brightness-0 invert" />
+            {enviando ? "Enviando…" : <>Enviar<span className="max-sm:hidden">&nbsp;respuesta</span></>}
+          </Boton>
+        </div>
       </div>
     </form>
   );
+  }
 }
