@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Aviso } from "@/components/ui/Aviso";
 import { Boton } from "@/components/ui/Boton";
 import { CampoTexto } from "@/components/ui/CampoTexto";
@@ -18,7 +18,8 @@ export function ModalCorreoNuevo({ abierto, onCerrar, onEnviado }: { abierto: bo
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string>();
   const [errores, setErrores] = useState<Record<string, string>>({});
-  const [clave, setClave] = useState(nuevaClave);
+  // Se crea al enviar (no al pintar: el prerender no puede usar crypto) y se reutiliza si hay que reintentar.
+  const clave = useRef<string>(undefined);
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
@@ -32,11 +33,11 @@ export function ModalCorreoNuevo({ abierto, onCerrar, onEnviado }: { abierto: bo
     setErrores({});
     try {
       await datos(api.POST("/admin/soporte/correos", {
-        params: { header: { "Idempotency-Key": clave } },
+        params: { header: { "Idempotency-Key": (clave.current ??= nuevaClave()) } },
         body: { para: para.trim(), asunto: asunto.trim(), saludo: saludo.trim() || null, mensaje, firma: firma.trim() },
       }));
       const destino = para.trim();
-      setPara(""); setAsunto(""); setSaludo("Hola:"); setMensaje(""); setClave(nuevaClave());
+      setPara(""); setAsunto(""); setSaludo("Hola:"); setMensaje(""); clave.current = undefined;
       onEnviado(destino);
     } catch (err) {
       const porCampo = erroresPorCampo(err);

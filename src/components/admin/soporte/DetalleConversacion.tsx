@@ -169,7 +169,8 @@ function Respuesta({ conversacionId, nombre, onEnviada }: { conversacionId: stri
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string>();
   const [errores, setErrores] = useState<Record<string, string>>({});
-  const [clave, setClave] = useState(nuevaClave);
+  // Se crea al enviar (no al pintar: el prerender no puede usar crypto) y se reutiliza si hay que reintentar.
+  const clave = useRef<string>(undefined);
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
@@ -179,12 +180,12 @@ function Respuesta({ conversacionId, nombre, onEnviada }: { conversacionId: stri
     setErrores({});
     try {
       await datos(api.POST("/admin/soporte/conversaciones/{id}/respuestas", {
-        params: { path: { id: conversacionId }, header: { "Idempotency-Key": clave } },
+        params: { path: { id: conversacionId }, header: { "Idempotency-Key": (clave.current ??= nuevaClave()) } },
         body: { saludo: saludo.trim() || null, mensaje, firma: firma.trim() },
       }));
       setMensaje("");
       setPrevia(false);
-      setClave(nuevaClave());
+      clave.current = undefined;
       onEnviada();
     } catch (err) {
       const porCampo = erroresPorCampo(err);
