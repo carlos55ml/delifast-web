@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: DeliFast API
-  version: 0.20.1
+  version: 0.21.0
   description: |
     Contrato REST de la API de DeliFast (Spring Boot). Es la fuente de verdad compartida
     entre `DeliFast_Web` (que genera sus tipos con `npm run api:types`) y `DeliFast_Backend`
@@ -72,6 +72,14 @@ info:
       como una modificación más con `tipo: OPCION` y `grupo` (nombre del grupo copiado), antes
       de los SIN y EXTRA. Los clientes deben ignorar un `tipo` de modificación que no conozcan.
     - Nombre del fichero exportado (v0.20.1): describe los filtros aplicados, ver la respuesta `Exportacion`.
+    - Eliminación de cuentas (v0.21.0): `DELETE /me` borra la cuenta al momento (lo exigen Google
+      Play y Apple), con un token emitido hace menos de 10 minutos (si no, 401: hay que volver a
+      iniciar sesión). El dueño elimina empleados y repartidores (`DELETE /negocio/empleados/{id}`,
+      `DELETE /negocio/repartidores/{id}`) y el administrador cualquier cuenta desde Usuarios
+      (`GET /admin/usuarios`, `DELETE /admin/usuarios/{id}`). Con un pedido o reparto en curso
+      responde 409. Los pedidos de la app se quedan en el negocio sin cliente ni datos de contacto
+      (nombre, dirección y teléfono pasan a "Cuenta eliminada"), las incidencias sin autor
+      ("Cuenta eliminada") y los repartos sin repartidor ("Repartidor eliminado", `id` nulo).
 servers:
   - url: http://localhost:8080
     description: Desarrollo local
@@ -158,6 +166,28 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Perfil" }
         "401": { $ref: "#/components/responses/NoAutenticado" }
+    delete:
+      tags: [Perfil]
+      operationId: eliminarMiCuenta
+      summary: Eliminar la cuenta del usuario autenticado
+      description: |
+        Borra al momento el acceso, el perfil y las direcciones. Los pedidos ya hechos se quedan en
+        el negocio sin datos personales. Exige un token emitido hace menos de 10 minutos: la app vuelve
+        a iniciar sesión con la contraseña antes de llamar y la web la acaba de pedir. El dueño de un
+        negocio y el administrador no pueden eliminarse aquí (403).
+      responses:
+        "204": { description: Cuenta eliminada }
+        "401":
+          description: Sin token, o el token tiene más de 10 minutos (volver a iniciar sesión)
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problema" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "409":
+          description: Hay un pedido o un reparto en curso
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problema" }
 
   /localidades:
     get:
@@ -408,6 +438,63 @@ paths:
         "401": { $ref: "#/components/responses/NoAutenticado" }
         "403": { $ref: "#/components/responses/Prohibido" }
         "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /admin/usuarios:
+    get:
+      tags: [Administración]
+      operationId: listarUsuariosAdmin
+      summary: Buscar cuentas por nombre o email (A08)
+      description: Ordenadas por nombre. Sirve para eliminar cuentas sin entrar en Supabase.
+      parameters:
+        - name: texto
+          in: query
+          description: Busca en nombre y email, sin distinguir mayúsculas.
+          schema: { type: string, maxLength: 100 }
+        - name: rol
+          in: query
+          schema: { $ref: "#/components/schemas/Rol" }
+        - name: pagina
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: tamano
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: Página de cuentas
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaginaUsuarios" }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+
+  /admin/usuarios/{id}:
+    parameters:
+      - $ref: "#/components/parameters/UsuarioId"
+    delete:
+      tags: [Administración]
+      operationId: eliminarUsuarioAdmin
+      summary: Eliminar una cuenta (A09)
+      description: |
+        Misma eliminación que `DELETE /me`. El dueño de un negocio activo no se puede eliminar (409:
+        hay que suspender antes el negocio, que se queda sin dueño con su carta y su histórico).
+        Tampoco la propia cuenta ni otra de administrador (422).
+      responses:
+        "204": { description: Cuenta eliminada }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409":
+          description: Pedido o reparto en curso, o dueño de un negocio activo
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problema" }
+        "422":
+          description: Cuenta de administrador
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problema" }
 
   /negocio:
     get:
@@ -1146,6 +1233,22 @@ paths:
         "401": { $ref: "#/components/responses/NoAutenticado" }
         "403": { $ref: "#/components/responses/Prohibido" }
         "404": { $ref: "#/components/responses/NoEncontrado" }
+    delete:
+      tags: [Negocio · Equipo]
+      operationId: eliminarRepartidor
+      summary: Eliminar la cuenta de un repartidor (solo el dueño)
+      description: |
+        Se borra al momento. Sus pedidos, repartos e incidencias se conservan en el histórico. Con un reparto en curso responde 409.
+      responses:
+        "204": { description: Cuenta eliminada }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409":
+          description: El repartidor tiene un reparto en curso
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problema" }
 
   /negocio/repartidores/{id}/activo:
     parameters:
@@ -1237,6 +1340,22 @@ paths:
         "401": { $ref: "#/components/responses/NoAutenticado" }
         "403": { $ref: "#/components/responses/Prohibido" }
         "404": { $ref: "#/components/responses/NoEncontrado" }
+    delete:
+      tags: [Negocio · Equipo]
+      operationId: eliminarEmpleado
+      summary: Eliminar la cuenta de un empleado (solo el dueño)
+      description: |
+        Se borra al momento. Sus pedidos, repartos e incidencias se conservan en el histórico.
+      responses:
+        "204": { description: Cuenta eliminada }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "422":
+          description: No se puede eliminar al dueño
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problema" }
 
   /negocio/empleados/{id}/activo:
     parameters:
@@ -3181,7 +3300,10 @@ components:
           type: object
           required: [id, nombre]
           properties:
-            id: { type: string, format: uuid }
+            id:
+              type: [string, "null"]
+              format: uuid
+              description: (v0.21.0) Nulo si se eliminó la cuenta del repartidor; `nombre` es entonces "Repartidor eliminado".
             nombre: { type: string }
         fechaAsignacion: { type: string, format: date-time }
         fechaEntrega: { type: [string, "null"], format: date-time }
@@ -3314,6 +3436,52 @@ components:
         facturadoTarjeta: { type: number, description: Entregados pagados con tarjeta (datáfono)., examples: [312.3] }
         ticketMedio: { type: [number, "null"], examples: [21.38] }
         canceladosRechazados: { type: integer, format: int64, examples: [3] }
+    PaginaUsuarios:
+      type: object
+      required: [contenido, pagina, tamano, totalElementos, totalPaginas]
+      properties:
+        contenido:
+          type: array
+          items: { $ref: "#/components/schemas/UsuarioAdmin" }
+        pagina: { type: integer, description: Empieza en 0. }
+        tamano: { type: integer }
+        totalElementos: { type: integer, format: int64 }
+        totalPaginas: { type: integer }
+
+    UsuarioAdmin:
+      type: object
+      description: Cuenta en la sección Usuarios del administrador (A08).
+      required: [id, nombre, email, rol, esDueno, activo, fechaAlta, pedidos, enCurso, eliminacionPendiente]
+      properties:
+        id: { type: string, format: uuid }
+        nombre: { type: string }
+        email: { type: string, format: email }
+        telefono: { type: [string, "null"] }
+        rol: { $ref: "#/components/schemas/Rol" }
+        esDueno: { type: boolean }
+        activo: { type: boolean }
+        fechaAlta: { type: string, format: date-time }
+        negocio:
+          description: Negocio de un gestor o repartidor; nulo para clientes y administradores.
+          oneOf:
+            - $ref: "#/components/schemas/UsuarioAdminNegocioRef"
+            - type: "null"
+        pedidos: { type: integer, format: int64, description: Pedidos hechos desde la app (solo clientes). }
+        enCurso:
+          type: boolean
+          description: Tiene un pedido (cliente) o un reparto (repartidor) en curso; no se puede eliminar todavía.
+        eliminacionPendiente:
+          type: boolean
+          description: Ya está desactivada y anonimizada; falta que Supabase confirme el borrado.
+
+    UsuarioAdminNegocioRef:
+      type: object
+      required: [id, nombre, activo]
+      properties:
+        id: { type: integer, format: int64 }
+        nombre: { type: string }
+        activo: { type: boolean }
+
     PaginaPedidos:
       type: object
       required: [contenido, pagina, tamano, totalElementos, totalPaginas, resumen]

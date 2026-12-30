@@ -304,6 +304,10 @@ export async function responderSimulado(request: Request, schemaPath: string): P
       return json(rol === "REPARTIDOR" ? perfilRepartidor : perfilNegocio);
     }
 
+    // Demostración de /eliminar-cuenta: la cuenta de cliente de ejemplo "se elimina" sin más.
+    case "DELETE /me":
+      return new Response(null, { status: 204 });
+
     case "GET /negocio":
       return json(miNegocio);
 
@@ -701,6 +705,22 @@ export async function responderSimulado(request: Request, schemaPath: string): P
       miembro.activo = ((await request.json()) as { activo: boolean }).activo;
       if (!miembro.activo && "disponible" in miembro) miembro.disponible = false;
       return json(miembro);
+    }
+
+    case "DELETE /negocio/empleados/{id}":
+    case "DELETE /negocio/repartidores/{id}": {
+      if (!perfilNegocio.esDueno) return problema(403, "Solo el dueño del negocio puede eliminar cuentas");
+      const esEmpleado = schemaPath.startsWith("/negocio/empleados");
+      const lista: { id: string }[] = esEmpleado ? empleados : repartidores;
+      const i = lista.findIndex((m) => m.id === idTexto);
+      if (i < 0) return problema(404, esEmpleado ? "No existe esa persona en el negocio" : "No existe ese repartidor en el negocio");
+      const miembro = lista[i]!;
+      if ("esDueno" in miembro && miembro.esDueno) return problema(422, "No se puede eliminar al dueño del negocio");
+      if ("pedidosEnReparto" in miembro && Number(miembro.pedidosEnReparto) > 0) {
+        return problema(409, "Hay un reparto en curso. La cuenta podrá eliminarse cuando se entregue");
+      }
+      lista.splice(i, 1);
+      return new Response(null, { status: 204 });
     }
 
     case "GET /negocio/repartidores": {

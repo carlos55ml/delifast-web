@@ -10,6 +10,7 @@ const secciones: Seccion[] = [
   { href: "/admin/negocios", texto: "Negocios", icono: "negocios" },
   { href: "/admin/historico", texto: "Histórico", icono: "historico" },
   { href: "/admin/incidencias", texto: "Incidencias", icono: "incidencias" },
+  { href: "/admin/usuarios", texto: "Usuarios", icono: "perfil" },
 ];
 
 export const metadata: Metadata = { title: { default: "Administración", template: "%s · Administración · DeliFast" } };

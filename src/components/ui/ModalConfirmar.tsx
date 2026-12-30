@@ -5,13 +5,14 @@ import { Boton } from "./Boton";
 import { Modal } from "./Modal";
 
 /** Confirmación de una acción que no se puede deshacer (borrar un producto, una categoría...). */
-export function ModalConfirmar({ titulo, abierto, onCerrar, onConfirmar, textoConfirmar = "Borrar", children }: {
+export function ModalConfirmar({ titulo, abierto, onCerrar, onConfirmar, textoConfirmar = "Borrar", textoEnviando = "Borrando…", children }: {
   titulo: string;
   abierto: boolean;
   onCerrar: () => void;
   /** Lanza un Error con el mensaje a mostrar si falla. */
   onConfirmar: () => Promise<void>;
   textoConfirmar?: string;
+  textoEnviando?: string;
   children: ReactNode;
 }) {
   const [enviando, setEnviando] = useState(false);
@@ -36,7 +37,7 @@ export function ModalConfirmar({ titulo, abierto, onCerrar, onConfirmar, textoCo
       {error && <p role="alert" className="texto-pequeno text-estado-error">{error}</p>}
       <div className="flex justify-end gap-3 pt-2">
         <Boton tipo="fantasma" onClick={onCerrar}>Cancelar</Boton>
-        <Boton tipo="peligro" onClick={confirmar} disabled={enviando}>{enviando ? "Borrando…" : textoConfirmar}</Boton>
+        <Boton tipo="peligro" onClick={confirmar} disabled={enviando}>{enviando ? textoEnviando : textoConfirmar}</Boton>
       </div>
     </Modal>
   );

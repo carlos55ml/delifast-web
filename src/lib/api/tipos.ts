@@ -68,3 +68,5 @@ export type VinculacionPendiente = Esquemas["VinculacionPendiente"];
 export type TrabajoPedido = Esquemas["TrabajoPedido"];
 export type SolicitudReimpresion = Esquemas["SolicitudReimpresion"];
 export type DescargaAgente = Esquemas["DescargaAgente"];
+export type UsuarioAdmin = Esquemas["UsuarioAdmin"];
+export type PaginaUsuarios = Esquemas["PaginaUsuarios"];

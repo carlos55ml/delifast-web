@@ -15,7 +15,14 @@ export interface paths {
         get: operations["obtenerPerfil"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Eliminar la cuenta del usuario autenticado
+         * @description Borra al momento el acceso, el perfil y las direcciones. Los pedidos ya hechos se quedan en
+         *     el negocio sin datos personales. Exige un token emitido hace menos de 10 minutos: la app vuelve
+         *     a iniciar sesión con la contraseña antes de llamar y la web la acaba de pedir. El dueño de un
+         *     negocio y el administrador no pueden eliminarse aquí (403).
+         */
+        delete: operations["eliminarMiCuenta"];
         options?: never;
         head?: never;
         patch?: never;
@@ -203,6 +210,51 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/usuarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Buscar cuentas por nombre o email (A08)
+         * @description Ordenadas por nombre. Sirve para eliminar cuentas sin entrar en Supabase.
+         */
+        get: operations["listarUsuariosAdmin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/usuarios/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id de la cuenta (el de `auth.users` y `perfiles`). */
+                id: components["parameters"]["UsuarioId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Eliminar una cuenta (A09)
+         * @description Misma eliminación que `DELETE /me`. El dueño de un negocio activo no se puede eliminar (409:
+         *     hay que suspender antes el negocio, que se queda sin dueño con su carta y su histórico).
+         *     Tampoco la propia cuenta ni otra de administrador (422).
+         */
+        delete: operations["eliminarUsuarioAdmin"];
         options?: never;
         head?: never;
         patch?: never;
@@ -700,7 +752,11 @@ export interface paths {
          */
         put: operations["editarRepartidor"];
         post?: never;
-        delete?: never;
+        /**
+         * Eliminar la cuenta de un repartidor (solo el dueño)
+         * @description Se borra al momento. Sus pedidos, repartos e incidencias se conservan en el histórico. Con un reparto en curso responde 409.
+         */
+        delete: operations["eliminarRepartidor"];
         options?: never;
         head?: never;
         patch?: never;
@@ -762,7 +818,11 @@ export interface paths {
         /** Corregir el nombre o el teléfono de un empleado (o del dueño) */
         put: operations["editarEmpleado"];
         post?: never;
-        delete?: never;
+        /**
+         * Eliminar la cuenta de un empleado (solo el dueño)
+         * @description Se borra al momento. Sus pedidos, repartos e incidencias se conservan en el histórico.
+         */
+        delete: operations["eliminarEmpleado"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2101,8 +2161,11 @@ export interface components {
             /** Format: int64 */
             id: number;
             repartidor: {
-                /** Format: uuid */
-                id: string;
+                /**
+                 * Format: uuid
+                 * @description (v0.21.0) Nulo si se eliminó la cuenta del repartidor; `nombre` es entonces "Repartidor eliminado".
+                 */
+                id: string | null;
                 nombre: string;
             };
             /** Format: date-time */
@@ -2273,6 +2336,46 @@ export interface components {
              * @example 3
              */
             canceladosRechazados: number;
+        };
+        PaginaUsuarios: {
+            contenido: components["schemas"]["UsuarioAdmin"][];
+            /** @description Empieza en 0. */
+            pagina: number;
+            tamano: number;
+            /** Format: int64 */
+            totalElementos: number;
+            totalPaginas: number;
+        };
+        /** @description Cuenta en la sección Usuarios del administrador (A08). */
+        UsuarioAdmin: {
+            /** Format: uuid */
+            id: string;
+            nombre: string;
+            /** Format: email */
+            email: string;
+            telefono?: string | null;
+            rol: components["schemas"]["Rol"];
+            esDueno: boolean;
+            activo: boolean;
+            /** Format: date-time */
+            fechaAlta: string;
+            /** @description Negocio de un gestor o repartidor; nulo para clientes y administradores. */
+            negocio?: components["schemas"]["UsuarioAdminNegocioRef"] | null;
+            /**
+             * Format: int64
+             * @description Pedidos hechos desde la app (solo clientes).
+             */
+            pedidos: number;
+            /** @description Tiene un pedido (cliente) o un reparto (repartidor) en curso; no se puede eliminar todavía. */
+            enCurso: boolean;
+            /** @description Ya está desactivada y anonimizada; falta que Supabase confirme el borrado. */
+            eliminacionPendiente: boolean;
+        };
+        UsuarioAdminNegocioRef: {
+            /** Format: int64 */
+            id: number;
+            nombre: string;
+            activo: boolean;
         };
         PaginaPedidos: {
             contenido: components["schemas"]["PedidoHistorico"][];
@@ -3235,6 +3338,43 @@ export interface operations {
             401: components["responses"]["NoAutenticado"];
         };
     };
+    eliminarMiCuenta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cuenta eliminada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sin token, o el token tiene más de 10 minutos (volver a iniciar sesión) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            403: components["responses"]["Prohibido"];
+            /** @description Hay un pedido o un reparto en curso */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
     listarLocalidades: {
         parameters: {
             query?: never;
@@ -3552,6 +3692,77 @@ export interface operations {
             401: components["responses"]["NoAutenticado"];
             403: components["responses"]["Prohibido"];
             404: components["responses"]["NoEncontrado"];
+        };
+    };
+    listarUsuariosAdmin: {
+        parameters: {
+            query?: {
+                /** @description Busca en nombre y email, sin distinguir mayúsculas. */
+                texto?: string;
+                rol?: components["schemas"]["Rol"];
+                pagina?: number;
+                tamano?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Página de cuentas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaUsuarios"];
+                };
+            };
+            400: components["responses"]["Validacion"];
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+        };
+    };
+    eliminarUsuarioAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id de la cuenta (el de `auth.users` y `perfiles`). */
+                id: components["parameters"]["UsuarioId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cuenta eliminada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description Pedido o reparto en curso, o dueño de un negocio activo */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+            /** @description Cuenta de administrador */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
         };
     };
     obtenerMiNegocio: {
@@ -4499,6 +4710,39 @@ export interface operations {
             404: components["responses"]["NoEncontrado"];
         };
     };
+    eliminarRepartidor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id de la cuenta (el de `auth.users` y `perfiles`). */
+                id: components["parameters"]["UsuarioId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cuenta eliminada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description El repartidor tiene un reparto en curso */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
+        };
+    };
     cambiarActivoRepartidor: {
         parameters: {
             query?: never;
@@ -4618,6 +4862,39 @@ export interface operations {
             401: components["responses"]["NoAutenticado"];
             403: components["responses"]["Prohibido"];
             404: components["responses"]["NoEncontrado"];
+        };
+    };
+    eliminarEmpleado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id de la cuenta (el de `auth.users` y `perfiles`). */
+                id: components["parameters"]["UsuarioId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cuenta eliminada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["NoAutenticado"];
+            403: components["responses"]["Prohibido"];
+            404: components["responses"]["NoEncontrado"];
+            /** @description No se puede eliminar al dueño */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problema"];
+                };
+            };
         };
     };
     cambiarActivoEmpleado: {

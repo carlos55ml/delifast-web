@@ -12,13 +12,14 @@ import { useConsulta } from "@/lib/useConsulta";
 import { CabeceraNegocio } from "../CabeceraNegocio";
 import { FormularioMiembro, type TipoMiembro } from "./FormularioMiembro";
 import { Aviso } from "@/components/ui/Aviso";
+import { ModalConfirmar } from "@/components/ui/ModalConfirmar";
 
 const celda = "py-3 pr-4";
 const cabecera = "py-2 pr-4 text-left texto-etiqueta font-medium text-neutro-texto-secundario";
 
 /**
  * N04 Equipo (RF-19): empleados y repartidores. Todo el negocio los edita y activa o
- * desactiva; solo el dueño crea cuentas (lo vuelve a comprobar la API).
+ * desactiva; solo el dueño crea y elimina cuentas (N04c, N19; lo vuelve a comprobar la API).
  */
 export function VistaEquipo() {
   const usuario = useUsuario();
@@ -27,6 +28,29 @@ export function VistaEquipo() {
   const repartidores = useConsulta(() => datos(api.GET("/negocio/repartidores")), []);
   const [formulario, setFormulario] = useState<{ tipo: TipoMiembro; miembro?: EmpleadoNegocio | RepartidorNegocio }>();
   const [errorActivo, setErrorActivo] = useState<string>();
+  const [aEliminar, setAEliminar] = useState<{ tipo: TipoMiembro; miembro: EmpleadoNegocio | RepartidorNegocio }>();
+
+  async function eliminar(tipo: TipoMiembro, id: string) {
+    const ruta = { params: { path: { id } } };
+    if (tipo === "empleado") {
+      await datos(api.DELETE("/negocio/empleados/{id}", ruta));
+      empleados.fijar((l = []) => l.filter((x) => x.id !== id));
+    } else {
+      await datos(api.DELETE("/negocio/repartidores/{id}", ruta));
+      repartidores.fijar((l = []) => l.filter((x) => x.id !== id));
+    }
+  }
+
+  /** Editar y, para el dueño, eliminar (nunca su propia fila). */
+  const acciones = (tipo: TipoMiembro, m: EmpleadoNegocio | RepartidorNegocio, enReparto = false) => (
+    <span className="inline-flex items-center gap-1">
+      <BotonEditar nombre={m.nombre} onClick={() => setFormulario({ tipo, miembro: m })} />
+      {esDueno && (
+        <BotonEliminar nombre={m.nombre} onClick={() => setAEliminar({ tipo, miembro: m })}
+          motivo={enReparto ? "Tiene un reparto en curso. Podrás eliminarlo cuando lo entregue" : undefined} />
+      )}
+    </span>
+  );
 
   async function cambiarActivo(tipo: TipoMiembro, id: string, activo: boolean) {
     setErrorActivo(undefined);
@@ -70,7 +94,7 @@ export function VistaEquipo() {
                 estado={e.esDueno
                   ? <span className="inline-flex rounded-full bg-neutro-gris px-2.5 py-1 texto-etiqueta text-neutro-texto-secundario">Siempre activo</span>
                   : <EstadoActivo activo={e.activo} nombre={e.nombre} onCambio={(v) => cambiarActivo("empleado", e.id, v)} />}
-                editar={!e.esDueno && <BotonEditar nombre={e.nombre} onClick={() => setFormulario({ tipo: "empleado", miembro: e })} />}
+                editar={!e.esDueno && acciones("empleado", e)}
               />
             ))}>
             {empleados.datos?.map((e) => (
@@ -87,7 +111,7 @@ export function VistaEquipo() {
                 </td>
                 <td className="py-3 text-right">
                   {/* Como en N04, la fila del dueño no se edita desde aquí. */}
-                  {!e.esDueno && <BotonEditar nombre={e.nombre} onClick={() => setFormulario({ tipo: "empleado", miembro: e })} />}
+                  {!e.esDueno && acciones("empleado", e)}
                 </td>
               </tr>
             ))}
@@ -102,7 +126,7 @@ export function VistaEquipo() {
                 nombre={r.nombre}
                 detalle={[r.telefono ?? "Sin teléfono", `${r.repartosHoy} ${r.repartosHoy === 1 ? "reparto" : "repartos"} hoy`, r.activo && !r.disponible && "No disponible ahora"].filter(Boolean).join(" · ")}
                 estado={<EstadoActivo activo={r.activo} nombre={r.nombre} onCambio={(v) => cambiarActivo("repartidor", r.id, v)} />}
-                editar={<BotonEditar nombre={r.nombre} onClick={() => setFormulario({ tipo: "repartidor", miembro: r })} />}
+                editar={acciones("repartidor", r, r.pedidosEnReparto > 0)}
               />
             ))}>
             {repartidores.datos?.map((r) => (
@@ -117,13 +141,26 @@ export function VistaEquipo() {
                   <EstadoActivo activo={r.activo} nombre={r.nombre} onCambio={(v) => cambiarActivo("repartidor", r.id, v)} />
                 </td>
                 <td className="py-3 text-right">
-                  <BotonEditar nombre={r.nombre} onClick={() => setFormulario({ tipo: "repartidor", miembro: r })} />
+                  {acciones("repartidor", r, r.pedidosEnReparto > 0)}
                 </td>
               </tr>
             ))}
           </Tabla>
         </Tarjeta>
       </main>
+
+      <ModalConfirmar
+        abierto={!!aEliminar}
+        titulo={`¿Eliminar a ${aEliminar?.miembro.nombre ?? ""}?`}
+        textoConfirmar={aEliminar?.tipo === "repartidor" ? "Eliminar repartidor" : "Eliminar empleado"}
+        textoEnviando="Eliminando…"
+        onCerrar={() => setAEliminar(undefined)}
+        onConfirmar={() => eliminar(aEliminar!.tipo, aEliminar!.miembro.id)}
+      >
+        Se borra su cuenta ({aEliminar?.miembro.email}) y ya no podrá entrar.
+        {aEliminar?.tipo === "repartidor" && " Sus repartos se quedan en el histórico como «Repartidor eliminado»."}
+        {" "}Si solo quieres que no entre por un tiempo, desactívalo.
+      </ModalConfirmar>
 
       <FormularioMiembro
         abierto={!!formulario}
@@ -163,7 +200,7 @@ function Tabla({ columnas, anchos, consulta, movil, children }: {
         <thead>
           <tr className="border-b border-neutro-borde">
             {columnas.map((c, i) => <th key={c} scope="col" className={`${cabecera} ${anchos[i]}`}>{c}</th>)}
-            <th scope="col" className="w-[3.75rem] py-2"><span className="sr-only">Acciones</span></th>
+            <th scope="col" className="w-[5.5rem] py-2"><span className="sr-only">Acciones</span></th>
           </tr>
         </thead>
         <tbody>{children}</tbody>
@@ -202,6 +239,15 @@ function BotonEditar({ nombre, onClick }: { nombre: string; onClick: () => void 
   return (
     <button type="button" onClick={onClick} aria-label={`Editar a ${nombre}`} className="cursor-pointer rounded-md p-0.5 hover:bg-neutro-fondo focus-visible:outline-2 focus-visible:outline-marca-rojo">
       <Icono nombre="editar" />
+    </button>
+  );
+}
+
+function BotonEliminar({ nombre, motivo, onClick }: { nombre: string; motivo?: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} disabled={!!motivo} title={motivo} aria-label={`Eliminar a ${nombre}`}
+      className="cursor-pointer rounded-md p-0.5 hover:bg-neutro-fondo focus-visible:outline-2 focus-visible:outline-marca-rojo disabled:cursor-not-allowed disabled:opacity-40">
+      <Icono nombre="papelera" />
     </button>
   );
 }
