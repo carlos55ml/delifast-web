@@ -12,11 +12,11 @@ import { columnasPara, datosDePedido, datosDePrueba, lineasTicket, type LineaTic
 
 export const TEXTO_TIPO_TICKET: Record<TipoTicket, string> = {
   COMPLETO: "Ticket completo",
-  COCINA: "Ticket de cocina",
+  COCINA: "Ticket parcial",
 };
 
-/** Nombre corto del tipo ("Completo y Cocina"). */
-export const TIPO_CORTO: Record<TipoTicket, string> = { COMPLETO: "Completo", COCINA: "Cocina" };
+/** Nombre corto del tipo ("Completo y Parcial"). */
+export const TIPO_CORTO: Record<TipoTicket, string> = { COMPLETO: "Completo", COCINA: "Parcial" };
 
 export const TEXTO_SISTEMA: Record<SistemaOperativo, string> = { WINDOWS: "Windows", LINUX: "Linux" };
 
@@ -64,7 +64,7 @@ type Ticket = { tipo: TipoTicket; anchoPapel: number; lineas: PedidoNegocio["lin
 
 /**
  * Tickets que sacaría DeliFast Print para este pedido con las impresoras de la demostración:
- * uno por impresora activa (COCINA solo con las líneas de sus categorías; si no queda ninguna, no
+ * uno por impresora activa (parcial, COCINA en la API, solo con las líneas de sus categorías; si no queda ninguna, no
  * sale). Sin impresoras activas, el ticket completo.
  */
 async function ticketsDemo(pedido: PedidoNegocio, filtro: { tipoTicket?: TipoTicket | null; impresoraId?: number | null }): Promise<Ticket[]> {
@@ -79,7 +79,7 @@ async function ticketsDemo(pedido: PedidoNegocio, filtro: { tipoTicket?: TipoTic
       tipo: i.tipoTicket,
       anchoPapel: i.anchoPapel,
       copias: i.copias,
-      // COCINA: solo sus categorías (lista vacía = todas).
+      // Parcial (COCINA): solo sus categorías (lista vacía = todas).
       lineas: i.tipoTicket === "COCINA" && i.categoriaIds.length
         ? pedido.lineas.filter((l) => i.categoriaIds.includes(categoriaDe.get(l.nombreProducto) ?? -1))
         : pedido.lineas,

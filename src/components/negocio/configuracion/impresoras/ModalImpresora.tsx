@@ -15,7 +15,7 @@ import { imprimirPruebaEnNavegador, origenImpresora } from "@/lib/impresion";
 import { useConsulta } from "@/lib/useConsulta";
 
 const TIPOS: { tipo: TipoTicket; titulo: string; texto: string }[] = [
-  { tipo: "COCINA", titulo: "Ticket de cocina", texto: "Solo los productos de las categorías elegidas, con la nota. Sin precios." },
+  { tipo: "COCINA", titulo: "Ticket parcial", texto: "Solo los productos de las categorías elegidas, con la nota. Sin precios." },
   { tipo: "COMPLETO", titulo: "Ticket completo", texto: "Todo el pedido: cliente, dirección, productos, total y pago." },
 ];
 const ANCHOS: AnchoPapel[] = [80, 58];
@@ -23,8 +23,8 @@ const MAX_COPIAS = 3;
 const SONDEO_MS = 1500;
 
 /**
- * N18 Configurar impresora: nombre, tipo de ticket (cocina o completo), categorías que salen en
- * cocina (ninguna marcada = todas), ancho del papel y copias. "Imprimir prueba" usa lo que hay en
+ * N18 Configurar impresora: nombre, tipo de ticket (parcial o completo), categorías que salen en el
+ * parcial (ninguna marcada = todas), ancho del papel y copias. "Imprimir prueba" usa lo que hay en
  * el formulario aunque no esté guardado y dice si salió. Guardar la deja activa (N17b).
  */
 export function ModalImpresora({ impresora, agente, onCerrar, onGuardada }: {
@@ -159,8 +159,8 @@ function Formulario({ impresora, agente, onCerrar, onGuardada }: {
 
       {tipo === "COCINA" && (
         <div className="flex flex-col gap-2.5">
-          <h3 id="categorias-cocina" className="texto-subtitulo">Categorías que salen en cocina</h3>
-          <div role="group" aria-labelledby="categorias-cocina" className="flex flex-wrap gap-2">
+          <h3 id="categorias-parcial" className="texto-subtitulo">Categorías que salen en el ticket parcial</h3>
+          <div role="group" aria-labelledby="categorias-parcial" className="flex flex-wrap gap-2">
             {!carta && <p className="texto-pequeno text-neutro-texto-secundario">Cargando la carta…</p>}
             {carta?.map((c) => <Chip key={c.id} texto={c.nombre} seleccionado={categorias.has(c.id)} onClick={() => alternar(c.id)} />)}
           </div>

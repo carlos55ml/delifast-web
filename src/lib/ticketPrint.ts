@@ -168,7 +168,7 @@ export function lineasTicket(tipo: TipoTicket, motivo: Motivo, anchoPapel: numbe
 
   if (tipo === "COCINA") {
     s.columnasTexto(`#${p.numero}`, entrega || hora(p.fecha), "GRANDE");
-    s.texto(`COCINA · ${origen(p.origen)}`, "NEGRITA");
+    s.texto(`PARCIAL · ${origen(p.origen)}`, "NEGRITA");
     if (entrega) s.texto(textoEntrega, "NEGRITA");
     s.separadorDoble();
     for (const l of t.lineas) {
@@ -222,7 +222,7 @@ export function lineasTicket(tipo: TipoTicket, motivo: Motivo, anchoPapel: numbe
 }
 
 /**
- * Lo que el backend pone en el ticket de un pedido (ColaImpresion.ticket): COCINA sin cliente ni
+ * Lo que el backend pone en el ticket de un pedido (ColaImpresion.ticket): el parcial (COCINA) sin cliente ni
  * importes; la entrega estimada cuenta desde que pasó a "Preparando".
  */
 export function datosDePedido(pedido: PedidoNegocio, lineas: PedidoNegocio["lineas"], tipo: TipoTicket, negocio?: DatosTicket["negocio"]): DatosTicket {

@@ -134,9 +134,9 @@ tags:
   - name: Negocio · Impresión
     description: |
       Impresión de tickets (RF-35): ordenadores con DeliFast Print (agentes), sus impresoras con el
-      tipo de ticket (COMPLETO o COCINA por categorías), reimpresión y estado de los tickets de un
-      pedido (N02, N10, N14, N14b, N15..N18). Agentes, impresoras y pruebas solo los cambia el
-      dueño (403 al resto). Cada impresora tiene su tipo; un pedido genera un trabajo por impresora
+      tipo de ticket (COMPLETO o COCINA por categorías; COCINA se muestra como «ticket parcial»),
+      reimpresión y estado de los tickets de un pedido (N02, N10, N14, N14b, N15..N18). Agentes,
+      impresoras y pruebas solo los cambia el dueño (403 al resto). Cada impresora tiene su tipo; un pedido genera un trabajo por impresora
       con algo que imprimir (una de COCINA sin líneas de sus categorías no recibe nada).
   - name: Agente de impresión
     description: |
@@ -3913,7 +3913,8 @@ components:
       type: string
       description: |
         COMPLETO: pedido entero con cliente, dirección, teléfono, precios, total, pago y nota.
-        COCINA: solo las líneas de las categorías de la impresora, sin precios, letra grande y nota.
+        COCINA («ticket parcial» en pantallas y tickets): solo las líneas de las categorías de la
+        impresora, sin precios, letra grande y nota.
       enum: [COMPLETO, COCINA]
 
     MotivoTrabajo:

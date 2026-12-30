@@ -55,7 +55,7 @@ function nuevoTrabajo(imp: Impresora, tipo: TipoTicket, motivo: MotivoTrabajo, p
   return t;
 }
 
-/** COCINA: ¿alguna línea del pedido es de sus categorías? (lista vacía = todas). */
+/** Parcial (COCINA): ¿alguna línea del pedido es de sus categorías? (lista vacía = todas). */
 function tieneAlgoQueImprimir(imp: Impresora, pedido: PedidoNegocio) {
   if (imp.tipoTicket !== "COCINA" || imp.categoriaIds.length === 0) return true;
   const categoriaDe = new Map(carta.flatMap((c) => c.productos.map((p) => [p.nombre, c.id] as const)));

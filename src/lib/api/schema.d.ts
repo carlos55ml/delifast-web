@@ -2750,7 +2750,8 @@ export interface components {
         };
         /**
          * @description COMPLETO: pedido entero con cliente, dirección, teléfono, precios, total, pago y nota.
-         *     COCINA: solo las líneas de las categorías de la impresora, sin precios, letra grande y nota.
+         *     COCINA («ticket parcial» en pantallas y tickets): solo las líneas de las categorías de la
+         *     impresora, sin precios, letra grande y nota.
          * @enum {string}
          */
         TipoTicket: "COMPLETO" | "COCINA";

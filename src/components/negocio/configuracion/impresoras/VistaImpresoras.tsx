@@ -213,7 +213,7 @@ function SinOrdenadores({ descarga, esDueno, onVincular }: { descarga?: Descarga
   const pasos = [
     ["Descarga e instala", "DeliFast Print en el ordenador del local (Windows o Linux)."],
     ["Vincula el ordenador", "Escribe aquí el código que te muestra el programa."],
-    ["Elige los tickets", "Decide qué ticket saca cada impresora: completo o de cocina."],
+    ["Elige los tickets", "Decide qué ticket saca cada impresora: completo o parcial."],
   ];
   return (
     <section aria-labelledby="titulo-sin-impresoras" className={`${tarjeta} flex-1 items-center justify-center gap-5 py-10 text-center md:py-14`}>
