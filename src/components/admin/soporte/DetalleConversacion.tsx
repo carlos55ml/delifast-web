@@ -120,7 +120,10 @@ function Correos({ correos }: { correos: CorreoSoporte[] }) {
   const usuario = useUsuario();
   const final = useRef<HTMLDivElement>(null);
   // Como en Figma, se abre mostrando el último correo.
-  useEffect(() => final.current?.scrollIntoView({ block: "nearest" }), [correos.length]);
+  // En llaves: en Chrome reciente scrollIntoView devuelve una promesa y useEffect la tomaría por la limpieza.
+  useEffect(() => {
+    final.current?.scrollIntoView({ block: "nearest" });
+  }, [correos.length]);
 
   return (
     <div className="flex max-h-[60vh] min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-neutro-fondo px-4 py-4 md:px-6 lg:max-h-none">
