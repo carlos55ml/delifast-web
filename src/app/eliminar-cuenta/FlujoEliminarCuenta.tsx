@@ -18,7 +18,7 @@ const MARCA = {
 /** Enlace con el aspecto del botón primario grande. */
 const ENLACE_BOTON = "inline-flex h-[3.25rem] w-full items-center justify-center rounded-[0.875rem] px-6 font-display text-base leading-6 font-semibold degradado-marca text-white hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca-rojo";
 
-const CORREO_PRIVACIDAD = "privacidad@delifast.es";
+const CORREO_SOPORTE = "soporte@delifast.es";
 
 type Paso =
   | { paso: "acceso"; error?: string }
@@ -57,10 +57,10 @@ export function FlujoEliminarCuenta() {
         <PantallaAcceso marca={MARCA} titulo="Esta cuenta no se elimina desde aquí"
           descripcion={estado.perfil.rol === "ADMINISTRADOR"
             ? "Es una cuenta de administración de DeliFast y no se puede eliminar desde la web."
-            : `Eres el dueño de ${estado.negocio ?? "tu negocio"} y el negocio depende de tu cuenta. Escríbenos a ${CORREO_PRIVACIDAD} desde este correo y daremos de baja el negocio y tu cuenta.`}>
-          <a href={`mailto:${CORREO_PRIVACIDAD}?subject=${encodeURIComponent("Baja del negocio y de mi cuenta")}`}
+            : `Eres el dueño de ${estado.negocio ?? "tu negocio"} y el negocio depende de tu cuenta. Escríbenos a ${CORREO_SOPORTE} desde este correo y daremos de baja el negocio y tu cuenta.`}>
+          <a href={`mailto:${CORREO_SOPORTE}?subject=${encodeURIComponent("Baja del negocio y de mi cuenta")}`}
             className={ENLACE_BOTON}>
-            Escribir a {CORREO_PRIVACIDAD}
+            Escribir a {CORREO_SOPORTE}
           </a>
           <Boton tipo="fantasma" tamano="grande" onClick={async () => { await cerrarSesion(); setEstado({ paso: "acceso" }); }}>
             Cerrar sesión
@@ -103,7 +103,7 @@ function FormularioAcceso({ errorInicial, onEntrar }: { errorInicial?: string; o
       const { error: errorLogin } = await supabase.auth.signInWithPassword({ email, password: String(f.get("password")) });
       if (errorLogin) {
         throw new Error(errorLogin.status === 403
-          ? "Esta cuenta está desactivada. Escríbenos a " + CORREO_PRIVACIDAD + " para eliminarla."
+          ? "Esta cuenta está desactivada. Escríbenos a " + CORREO_SOPORTE + " para eliminarla."
           : "El email o la contraseña no son correctos.");
       }
       const perfil = await datos(api.GET("/me"));
